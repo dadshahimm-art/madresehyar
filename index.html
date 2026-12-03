@@ -3,14 +3,6 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#173f35">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<link rel="apple-touch-icon" href="./icons/icon-192.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="مدرسه‌یار">
-
 <title>مدرسه‌یار | مدیریت مدرسه متصل به Appwrite</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
@@ -36,28 +28,60 @@
 </div>
 <div id="appView" class="app hidden">
  <header class="topbar"><div class="top-left"><button class="btn ghost mobile-menu" onclick="toggleMenu()">☰</button><div class="brand"><div class="logo" style="width:40px;height:40px;font-size:21px">🏫</div><div><h1>مدرسه‌یار</h1><p>مدیریت یکپارچه مدرسه</p></div></div></div><div class="user"><div class="avatar" id="userAvatar">م</div><div><b id="userName" style="font-size:12px">مدیر</b><div id="userRole" class="muted small">مدیر سامانه</div></div><button class="btn ghost" onclick="logout()">خروج</button></div></header>
- <div class="layout"><aside id="sidebar" class="sidebar"></aside><main id="main" class="main"></main></div>
+ <div id="appStatus" class="notice" style="display:none;margin:14px 20px 0"></div><div class="layout"><aside id="sidebar" class="sidebar"></aside><main id="main" class="main"></main></div>
 </div>
 <div id="modalRoot"></div>
-<script src="https://cdn.jsdelivr.net/npm/appwrite@29.5.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.5.0" onerror="this.onerror=null;this.src='https://sdk.appwrite.io/web/29.5.0/sdk.min.js'"></script>
 <script>
 const APPWRITE_CONFIG={endpoint:"https://fra.cloud.appwrite.io/v1",projectId:"6b0902660008fc998c8f",databaseId:"madresehyar_db",tables:{students:"students",teachers:"teachers",grades:"grades"}};
 let awClient=null,awAccount=null,awTables=null,awUser=null,awSyncBusy=false;
-function awStatus(message,isError=false){const el=document.getElementById('awStatus');if(el){el.textContent=message;el.style.color=isError?'#b54b4b':'#32765d';}}
+function awStatus(message,isError=false){
+ const loginEl=document.getElementById('awStatus');
+ const appEl=document.getElementById('appStatus');
+ if(loginEl){loginEl.textContent=message;loginEl.style.color=isError?'#b54b4b':'#32765d';}
+ if(appEl){appEl.textContent=message;appEl.style.display=message?'block':'none';appEl.style.background=isError?'#faeeee':'#fff7e7';appEl.style.color=isError?'#a33':'#765a25';}
+}
 async function awConnect(email,password){
- if(!window.Appwrite)throw new Error('کتابخانه Appwrite از CDN بارگذاری نشد؛ اینترنت گوشی یا دسترسی به cdn.jsdelivr.net را بررسی کنید.');
+ if(!window.Appwrite)throw new Error('کتابخانه Appwrite بارگذاری نشد؛ اتصال اینترنت گوشی و دسترسی به سرویس‌های CDN را بررسی کنید.');
  awClient=new Appwrite.Client().setEndpoint(APPWRITE_CONFIG.endpoint).setProject(APPWRITE_CONFIG.projectId);
  awAccount=new Appwrite.Account(awClient);awTables=new Appwrite.TablesDB(awClient);
+ // اگر نشست معتبر از قبل در همین مرورگر فعال است، همان را استفاده کن.
+ // ساخت نشست دوم در Appwrite باعث خطای "Creation of a session is prohibited when a session is active" می‌شود.
+ try{
+  const activeUser=await awAccount.get();
+  if((activeUser.email||'').toLowerCase()===email.toLowerCase()){
+   awUser=activeUser;
+   return awUser;
+  }
+  // نشست متعلق به حساب دیگری است؛ فقط نشست جاری را ببند و با حساب واردشده ادامه بده.
+  await awAccount.deleteSession({sessionId:'current'});
+ }catch(e){
+  // 401 یعنی نشست فعالی وجود ندارد؛ در این حالت ساخت نشست جدید مجاز است.
+  if(e?.code!==401 && e?.type!=='user_unauthorized') throw e;
+ }
  await awAccount.createEmailPasswordSession({email,password});
  awUser=await awAccount.get();return awUser;
 }
 async function awLoadCore(){
- const read=async tableId=>(await awTables.listRows({databaseId:APPWRITE_CONFIG.databaseId,tableId,queries:[Appwrite.Query.limit(500)]})).rows||[];
- const [ss,ts,gs]=await Promise.all([read(APPWRITE_CONFIG.tables.students),read(APPWRITE_CONFIG.tables.teachers),read(APPWRITE_CONFIG.tables.grades)]);
- if(ss.length)db.students=ss.map(r=>({id:r.$id,first:r.first_name||'',last:r.last_name||'',code:r.student_code||r.$id,username:r.student_code||r.$id,phone:r.phone||'',parentPhone:r.parent_phone||'',grade:r.grade||'',classId:(db.classes.find(c=>c.name===(r.class_name||''))||{}).id||0}));
- if(ts.length)db.teachers=ts.map(r=>({id:r.$id,name:[r.first_name,r.last_name].filter(Boolean).join(' '),subject:r.subject||'',phone:r.phone||'',email:r.email||''}));
- if(gs.length)db.grades=gs.map(r=>({id:r.$id,studentId:r.student_id,subject:r.subject||'',exam:r.exam_type||'',score:Number(r.score||0),date:r.exam_date||''}));
+ const warnings=[];
+ const read=async(tableId)=>{
+  const result=await awTables.listRows({databaseId:APPWRITE_CONFIG.databaseId,tableId,queries:[Appwrite.Query.limit(500)]});
+  return result.rows||[];
+ };
+ try{
+  const rows=await read(APPWRITE_CONFIG.tables.students);
+  db.students=rows.map(r=>({id:r.$id,first:r.first_name||'',last:r.last_name||'',code:r.student_code||r.$id,username:r.student_code||r.$id,phone:r.phone||'',parentPhone:r.parent_phone||'',grade:r.grade||'',classId:(db.classes.find(c=>c.name===(r.class_name||''))||{}).id||0}));
+ }catch(e){warnings.push('دانش‌آموزان: '+(e.message||e));}
+ try{
+  const rows=await read(APPWRITE_CONFIG.tables.teachers);
+  db.teachers=rows.map(r=>({id:r.$id,name:[r.first_name,r.last_name].filter(Boolean).join(' '),subject:r.subject||'',phone:r.phone||'',email:r.email||''}));
+ }catch(e){warnings.push('دبیران: '+(e.message||e));}
+ try{
+  const rows=await read(APPWRITE_CONFIG.tables.grades);
+  db.grades=rows.map(r=>({id:r.$id,studentId:r.student_id,subject:r.subject||'',exam:r.exam_type||'',score:Number(r.score||0),date:r.exam_date||''}));
+ }catch(e){warnings.push('نمرات: '+(e.message||e));}
  saveLocalOnly();
+ return warnings;
 }
 function saveLocalOnly(){try{localStorage.setItem('madresehyar_db',JSON.stringify(db));}catch(e){}}
 async function awUpsert(tableId,rowId,data){
@@ -90,9 +114,29 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 async function login(){
  let email=document.getElementById('loginUser').value.trim(),p=document.getElementById('loginPass').value,err=document.getElementById('loginError');err.textContent='';
  if(!email||!p){err.textContent='ایمیل و رمز عبور را وارد کنید.';return;}
- const btn=document.querySelector('#loginView .btn.full');btn.disabled=true;btn.textContent='در حال اتصال...';
- try{const u=await awConnect(email,p);current={id:u.$id,first:u.name||'مدیر',last:'مدرسه',role:'admin'};await awLoadCore();document.getElementById('loginView').classList.add('hidden');document.getElementById('appView').classList.remove('hidden');document.getElementById('userName').textContent=current.first;document.getElementById('userRole').textContent='مدیر سامانه';document.getElementById('userAvatar').textContent=(current.first||'م')[0];page='dashboard';render();awStatus('به Appwrite متصل شدید.');}
- catch(e){err.textContent='ورود یا اتصال ناموفق بود: '+(e.message||e);awStatus('اتصال ناموفق؛ اینترنت، ایمیل/رمز و مجوز جداول را بررسی کنید.',true);}
+ const btn=document.querySelector('#loginView .btn.full');btn.disabled=true;btn.textContent='در حال ورود...';
+ try{
+  const u=await awConnect(email,p);
+  current={id:u.$id,first:u.name||'مدیر',last:'مدرسه',role:'admin'};
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  document.getElementById('userName').textContent=current.first;
+  document.getElementById('userRole').textContent='مدیر سامانه';
+  document.getElementById('userAvatar').textContent=(current.first||'م')[0];
+  page='dashboard';render();
+  awStatus('ورود به حساب موفق بود؛ در حال بررسی دسترسی جدول‌ها...',false);
+  const warnings=await awLoadCore();
+  render();
+  if(warnings.length){
+   awStatus('ورود موفق بود، اما دسترسی به بعضی جدول‌ها برقرار نیست: '+warnings.join(' | ')+' . مجوز خواندن جدول‌ها و شناسه پایگاه‌داده را بررسی کنید.',true);
+  }else{
+   awStatus('ورود و اتصال به جدول‌های دانش‌آموزان، دبیران و نمرات موفق بود.',false);
+  }
+ }catch(e){
+  const message=e?.message||String(e);
+  err.textContent='ورود به حساب انجام نشد: '+message;
+  awStatus('ورود ناموفق بود: '+message+' . اگر پیام CORS یا hostname دیدید، دامنه dadshahimm-art.github.io را در Apps به‌عنوان Web platform ثبت کنید.',true);
+ }
  finally{btn.disabled=false;btn.textContent='ورود به سامانه';}
 }
 async function logout(){try{if(awAccount)await awAccount.deleteSession({sessionId:'current'});}catch(e){}awUser=null;current=null;document.getElementById('appView').classList.add('hidden');document.getElementById('loginView').classList.remove('hidden');document.getElementById('loginPass').value='';}
@@ -140,14 +184,4 @@ function del(key,id){if(!confirm('از حذف این مورد مطمئن هست�
 function filterRows(input,tableId){let q=input.value.toLowerCase();document.querySelectorAll('#'+tableId+' tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?'':'none')}
 function exportCSV(type){let rows,filename;if(type==='students'){rows=[['نام','نام خانوادگی','کد','کلاس','تلفن'],...db.students.map(s=>[s.first,s.last,s.code,className(s.classId),s.phone])];filename='students.csv'}else if(type==='grades'){rows=[['دانش‌آموز','درس','آزمون','نمره','تاریخ'],...db.grades.map(g=>[studentName(g.studentId),g.subject,g.exam,g.score,g.date])];filename='grades.csv'}else{rows=[['تاریخ','دانش‌آموز','کلاس','وضعیت'],...db.attendance.map(a=>[a.date,studentName(a.studentId),className(a.classId),a.status])];filename='attendance.csv'}let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=filename;a.click();URL.revokeObjectURL(a.href)}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!document.getElementById('loginView').classList.contains('hidden'))login()});
-</script>
-<script>
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js").catch(err =>
-      console.warn("ثبت PWA انجام نشد:", err)
-    );
-  });
-}
-</script>
-</body></html>
+</script></body></html>
