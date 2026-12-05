@@ -19,11 +19,12 @@
  <div class="login">
   <div class="brand"><div class="logo">🏫</div><div><h1>مدرسه‌یار</h1><p>سامانه هوشمند مدیریت مدرسه</p></div></div>
   <h2>خوش آمدید</h2><div class="muted small">برای ورود به سامانه، اطلاعات حساب خود را وارد کنید.</div>
-  <div class="field"><label>ایمیل حساب مدیر در Appwrite</label><input id="loginUser" type="email" placeholder="ایمیل حساب مدیر" autocomplete="username"></div>
+  <div class="field"><label>ایمیل</label><input id="loginUser" type="email" placeholder="ایمیل حساب" autocomplete="username"></div>
   <div class="field"><label>رمز عبور</label><input id="loginPass" type="password" placeholder="رمز عبور" autocomplete="current-password"></div>
   <button class="btn full" onclick="login()">ورود به سامانه</button>
+  <button class="btn secondary full" onclick="showRegister()">ثبت‌نام دانش‌آموز یا دبیر</button>
   <div id="loginError" class="small" style="color:#bd4d4d;margin-top:9px"></div>
-  <div class="notice" style="margin-top:16px">ورود با ایمیل و رمز حساب مدیر Appwrite انجام می‌شود. حساب نمایشی قبلی غیرفعال شده است.</div><div id="awStatus" class="small" style="margin-top:10px;line-height:1.9">برای ورود، اینترنت گوشی باید روشن باشد.</div>
+  <div class="notice" style="margin-top:16px">حساب‌های تازه پس از ثبت‌نام در وضعیت «در انتظار تأیید» قرار می‌گیرند. دسترسی فقط پس از تأیید مدیر و بررسی سرور فعال می‌شود.</div><div id="awStatus" class="small" style="margin-top:10px;line-height:1.9">برای ورود یا ثبت‌نام، اینترنت گوشی باید روشن باشد.</div>
  </div>
 </div>
 <div id="appView" class="app hidden">
@@ -33,8 +34,8 @@
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.5.0" onerror="this.onerror=null;this.src='https://sdk.appwrite.io/web/29.5.0/sdk.min.js'"></script>
 <script>
-const APPWRITE_CONFIG={endpoint:"https://fra.cloud.appwrite.io/v1",projectId:"6b0902660008fc998c8f",databaseId:"madresehyar_db",tables:{students:"students",teachers:"6b09ae32001ee96c06da",grades:"grades"}};
-let awClient=null,awAccount=null,awTables=null,awUser=null,awSyncBusy=false;
+const APPWRITE_CONFIG={endpoint:"https://fra.cloud.appwrite.io/v1",projectId:"6b0902660008fc998c8f",databaseId:"1796323396439",tables:{students:"students",teachers:"6b09ae32001ee96c06da",grades:"grades",attendance:"attendance",monthlyGrades:"monthly_grades",userProfiles:"6b128bdc00190da17e9f"},functionId:"6b137a97001504d0aad4"};
+let awClient=null,awAccount=null,awTables=null,awFunctions=null,awUser=null,awSyncBusy=false,verifiedProfile=null;
 function awStatus(message,isError=false){
  const loginEl=document.getElementById('awStatus');
  const appEl=document.getElementById('appStatus');
@@ -44,7 +45,7 @@ function awStatus(message,isError=false){
 async function awConnect(email,password){
  if(!window.Appwrite)throw new Error('کتابخانه Appwrite بارگذاری نشد؛ اتصال اینترنت گوشی و دسترسی به سرویس‌های CDN را بررسی کنید.');
  awClient=new Appwrite.Client().setEndpoint(APPWRITE_CONFIG.endpoint).setProject(APPWRITE_CONFIG.projectId);
- awAccount=new Appwrite.Account(awClient);awTables=new Appwrite.TablesDB(awClient);
+ awAccount=new Appwrite.Account(awClient);awTables=new Appwrite.TablesDB(awClient);awFunctions=new Appwrite.Functions(awClient);
  // اگر نشست معتبر از قبل در همین مرورگر فعال است، همان را استفاده کن.
  // ساخت نشست دوم در Appwrite باعث خطای "Creation of a session is prohibited when a session is active" می‌شود.
  try{
@@ -64,86 +65,110 @@ async function awConnect(email,password){
 }
 async function awLoadCore(){
  const warnings=[];
- const read=async(tableId)=>{
-  const result=await awTables.listRows({databaseId:APPWRITE_CONFIG.databaseId,tableId,queries:[Appwrite.Query.limit(500)]});
-  return result.rows||[];
- };
- try{
-  const rows=await read(APPWRITE_CONFIG.tables.students);
-  db.students=rows.map(r=>({id:r.$id,first:r.first_name||'',last:r.last_name||'',code:r.student_code||r.$id,username:r.student_code||r.$id,phone:r.phone||'',parentPhone:r.parent_phone||'',grade:r.grade||'',classId:(db.classes.find(c=>c.name===(r.class_name||''))||{}).id||0}));
- }catch(e){warnings.push('دانش‌آموزان: '+(e.message||e));}
- try{
-  const rows=await read(APPWRITE_CONFIG.tables.teachers);
-  db.teachers=rows.map(r=>({id:r.$id,name:[r.first_name,r.last_name].filter(Boolean).join(' '),subject:r.subject||'',phone:r.phone||'',email:r.email||''}));
- }catch(e){warnings.push('دبیران: '+(e.message||e));}
- try{
-  const rows=await read(APPWRITE_CONFIG.tables.grades);
-  db.grades=rows.map(r=>({id:r.$id,studentId:r.student_id,subject:r.subject||'',exam:r.exam_type||'',score:Number(r.score||0),date:r.exam_date||''}));
- }catch(e){warnings.push('نمرات: '+(e.message||e));}
- saveLocalOnly();
- return warnings;
+ const read=async(tableId)=>{const result=await awTables.listRows({databaseId:APPWRITE_CONFIG.databaseId,tableId,queries:[Appwrite.Query.limit(500)]});return result.rows||[];};
+ try{const rows=await read(APPWRITE_CONFIG.tables.students);db.students=rows.map(r=>({id:r.$id,first:r.first_name||'',last:r.last_name||'',code:r.student_code||r.$id,username:r.student_code||r.$id,phone:'',parentPhone:r.parent_phone||'',grade:r.grade||'',classId:(db.classes.find(c=>c.grade===(r.grade||''))||{}).id||0}));}catch(e){warnings.push('دانش‌آموزان: '+(e.message||e));}
+ try{const rows=await read(APPWRITE_CONFIG.tables.teachers);db.teachers=rows.map(r=>({id:r.$id,code:r.teacher_code||r.$id,name:[r.first_name,r.last_name].filter(Boolean).join(' '),subject:r.subject||'',phone:r.phone||'',email:r.email||''}));}catch(e){warnings.push('دبیران: '+(e.message||e));}
+ try{const rows=await read(APPWRITE_CONFIG.tables.grades);db.grades=rows.map(r=>({id:r.$id,studentId:r.student_id,subject:r.subject||'',exam:r.exam_type||'',score:Number(r.score||0),date:r.exam_date||''}));}catch(e){warnings.push('نمرات: '+(e.message||e));}
+ try{const rows=await read(APPWRITE_CONFIG.tables.attendance);db.attendance=rows.map(r=>({id:r.$id,studentId:r.student_id,date:r.attendance_date||'',status:r.status||'',classId:(db.students.find(x=>String(x.id)===String(r.student_id))||{}).classId||0}));}catch(e){warnings.push('حضور و غیاب: '+(e.message||e));}
+ try{const rows=await read(APPWRITE_CONFIG.tables.monthlyGrades);db.monthlyGrades=rows.map(r=>({id:r.$id,studentId:r.student_id,subject:r.subject||'',month:r.month||'',schoolYear:r.school_year||'',teacherId:r.teacher_id||'',description:r.description||'',score:Number(r.score||0)}));}catch(e){warnings.push('نمرات ماهانه: '+(e.message||e));}
+ saveLocalOnly();return warnings;
 }
 function saveLocalOnly(){try{localStorage.setItem('madresehyar_db',JSON.stringify(db));}catch(e){}}
 async function awUpsert(tableId,rowId,data){
  try{return await awTables.createRow({databaseId:APPWRITE_CONFIG.databaseId,tableId,rowId:String(rowId),data});}
  catch(e){if(e.code===409)return await awTables.updateRow({databaseId:APPWRITE_CONFIG.databaseId,tableId,rowId:String(rowId),data});throw e;}
 }
-function appwriteDate(value){let s=String(value||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\//g,'-');let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(!m)return new Date().toISOString().slice(0,10);let y=+m[1],mo=+m[2],d=+m[3];if(y>=1300&&y<=1600&&mo>=1&&mo<=12&&d>=1&&d<=31){let jy=y+1595,days=-355668+365*jy+Math.floor(jy/33)*8+Math.floor(((jy%33)+3)/4)+d+(mo<7?(mo-1)*31:(mo-7)*30+186);let gy=400*Math.floor(days/146097);days%=146097;if(days>36524){gy+=100*Math.floor(--days/36524);days%=36524;if(days>=365)days++;}gy+=4*Math.floor(days/1461);days%=1461;if(days>365){gy+=Math.floor((days-1)/365);days=(days-1)%365;}let gd=days+1,leap=(gy%4===0&&gy%100!==0)||gy%400===0,md=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31],gm=0;while(gm<12&&gd>md[gm])gd-=md[gm++];y=gy;mo=gm+1;d=gd;}if(y<1000||y>9999||mo<1||mo>12||d<1||d>31)return new Date().toISOString().slice(0,10);return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
+function appwriteDate(value){let s=String(value||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\//g,'-');let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(!m)return new Date().toISOString().slice(0,10);let y=+m[1],mo=+m[2],d=+m[3];if(y>=1300&&y<=1600&&mo>=1&&mo<=12&&d>=1&&d<=31){let jy=y+1595,days=-355668+365*jy+Math.floor(jy/33)*8+Math.floor(((jy%33)+3)/4)+d+(mo<7?(mo-1)*31:(mo-7)*30+186);let gy=400*Math.floor(days/146097);days%=146097;if(days>36524){gy+=100*Math.floor(--days/36524);days%=36524;if(days>=365)days++;}gy+=4*Math.floor(days/1461);days%=1461;if(days>365){gy+=Math.floor((days-1)/365);days=(days-1)%365;}let gd=days+1,leap=(gy%4===0&&gy%100!==0)||gy%400===0,md=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31],gm=0;while(gm<12&&gd>md[gm])gd-=md[gm++];y=gy;mo=gm+1;d=gd;}if(y<1000||y>9999||mo<1||mo>12||d<1||d>31)return new Date().toISOString().slice(0,10);return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}T00:00:00.000Z`;}
 async function awSyncCore(){
  if(!awUser||awSyncBusy)return;awSyncBusy=true;
  try{
-  for(const s of db.students){const c=db.classes.find(x=>String(x.id)===String(s.classId));await awUpsert(APPWRITE_CONFIG.tables.students,s.id,{student_code:String(s.code||s.username||s.id),first_name:String(s.first||''),last_name:String(s.last||''),grade:String(s.grade||c?.grade||''),class_name:String(c?.name||''),phone:String(s.phone||''),parent_phone:String(s.parentPhone||'')});}
+  for(const s of db.students){const c=db.classes.find(x=>String(x.id)===String(s.classId));await awUpsert(APPWRITE_CONFIG.tables.students,s.id,{student_code:String(s.code||s.username||s.id),first_name:String(s.first||''),last_name:String(s.last||''),grade:String(s.grade||c?.grade||''),parent_phone:String(s.parentPhone||'')});}
   for(const t of db.teachers){const parts=String(t.name||'').trim().split(/\s+/);await awUpsert(APPWRITE_CONFIG.tables.teachers,t.id,{teacher_code:String(t.code||t.id),first_name:parts.shift()||'',last_name:parts.join(' '),subject:String(t.subject||''),phone:String(t.phone||''),email:String(t.email||'')});}
   for(const g of db.grades){await awUpsert(APPWRITE_CONFIG.tables.grades,g.id,{student_id:String(g.studentId),subject:String(g.subject||''),score:Number(g.score||0),exam_type:String(g.exam||''),exam_date:appwriteDate(g.date)});}
-  awStatus('اتصال برقرار است؛ دانش‌آموزان، دبیران و نمرات همگام‌سازی شدند.');
- }catch(e){awStatus('ذخیره در سرور انجام نشد: '+(e.message||e)+' — دسترسی و ستون‌های جداول را بررسی کنید.',true);}
+  for(const a of db.attendance){await awUpsert(APPWRITE_CONFIG.tables.attendance,a.id,{student_id:String(a.studentId),status:String(a.status||''),attendance_date:appwriteDate(a.date)});}
+  for(const m of (db.monthlyGrades||[])){await awUpsert(APPWRITE_CONFIG.tables.monthlyGrades,m.id,{student_id:String(m.studentId),subject:String(m.subject||''),month:String(m.month||''),school_year:String(m.schoolYear||''),teacher_id:String(m.teacherId||''),description:String(m.description||''),score:Number(m.score||0)});}
+  awStatus('اتصال برقرار است؛ اطلاعات پنج جدول Appwrite همگام‌سازی شد.');
+ }catch(e){awStatus('همگام‌سازی کامل نشد: '+(e.message||e)+' — نام ستون‌ها و مجوز جدول مربوطه را بررسی کنید.',true);}
  finally{awSyncBusy=false;}
 }
-const seed={
- users:[{id:1,first:'مدیر',last:'مدرسه',username:'admin',password:'1234',role:'admin',classId:''},{id:2,first:'آرمان',last:'احمدی',username:'40101',password:'1234',role:'student',classId:1}],
- students:[{id:2,first:'آرمان',last:'احمدی',username:'40101',classId:1,code:'40101',phone:'09120000000'},{id:3,first:'نگار',last:'محمدی',username:'40102',classId:1,code:'40102',phone:'09121111111'},{id:4,first:'پارسا',last:'کریمی',username:'40103',classId:2,code:'40103',phone:'09122222222'}],
- teachers:[{id:1,name:'مریم رضایی',subject:'زیست‌شناسی',phone:'09123333333'},{id:2,name:'علی اکبری',subject:'ریاضی',phone:'09124444444'}],
- classes:[{id:1,name:'دهم تجربی الف',grade:'دهم',field:'تجربی',teacher:'مریم رضایی'},{id:2,name:'یازدهم تجربی ب',grade:'یازدهم',field:'تجربی',teacher:'علی اکبری'}],
- attendance:[],grades:[{id:1,studentId:2,subject:'زیست‌شناسی',exam:'آزمون فصل اول',score:18.5,date:'۱۴۰۵/۰۸/۲۰'},{id:2,studentId:3,subject:'زیست‌شناسی',exam:'آزمون فصل اول',score:16,date:'۱۴۰۵/۰۸/۲۰'}],
- announcements:[{id:1,title:'آغاز ثبت‌نام آزمون میان‌ترم',body:'دانش‌آموزان گرامی، برنامه آزمون میان‌ترم در بخش اطلاعیه‌ها اعلام خواهد شد.',date:'۱۴۰۵/۰۸/۲۵'}],
- timetable:[{day:'شنبه',time:'۸:۰۰ تا ۹:۳۰',classId:1,subject:'زیست‌شناسی',teacher:'مریم رضایی'},{day:'یکشنبه',time:'۹:۴۵ تا ۱۱:۱۵',classId:1,subject:'ریاضی',teacher:'علی اکبری'},{day:'دوشنبه',time:'۸:۰۰ تا ۹:۳۰',classId:2,subject:'زیست‌شناسی',teacher:'مریم رضایی'}]
-};
+async function awDeleteRow(tableId,rowId){if(!awUser||!rowId)return;try{await awTables.deleteRow({databaseId:APPWRITE_CONFIG.databaseId,tableId,rowId:String(rowId)});}catch(e){if(e?.code!==404)awStatus('حذف از سرور انجام نشد: '+(e.message||e),true);}}
+const seed={users:[],students:[],teachers:[],classes:[],attendance:[],monthlyGrades:[],grades:[],announcements:[],timetable:[]};
 let db=loadDB(),current=null,page='dashboard';
 function loadDB(){try{return JSON.parse(localStorage.getItem('madresehyar_db'))||structuredClone(seed)}catch(e){return JSON.parse(JSON.stringify(seed))}}
 function save(){saveLocalOnly();if(awUser)awSyncCore()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function login(){
- let email=document.getElementById('loginUser').value.trim(),p=document.getElementById('loginPass').value,err=document.getElementById('loginError');err.textContent='';
- if(!email||!p){err.textContent='ایمیل و رمز عبور را وارد کنید.';return;}
- const btn=document.querySelector('#loginView .btn.full');btn.disabled=true;btn.textContent='در حال ورود...';
+// امنیت حساب‌ها: نقش و وضعیت فقط از تابع امن سمت سرور خوانده می‌شود.
+async function secureCall(payload){
+ if(!awFunctions)throw new Error('کتابخانه Functions بارگذاری نشده است.');
+ if(!APPWRITE_CONFIG.functionId||APPWRITE_CONFIG.functionId==='SET_APPWRITE_FUNCTION_ID')throw new Error('شناسه تابع امن Appwrite هنوز در تنظیمات فایل وارد نشده است.');
+ const ex=await awFunctions.createExecution({functionId:APPWRITE_CONFIG.functionId,body:JSON.stringify(payload),async:false});
+ let out={};try{out=JSON.parse(ex.responseBody||'{}')}catch(e){throw new Error('پاسخ تابع سرور قابل خواندن نیست: '+(ex.responseBody||''));}
+ if(ex.status==='failed'||out.ok===false)throw new Error(out.error||'درخواست امن توسط سرور رد شد.');
+ return out;
+}
+function showRegister(){
+ const root=document.getElementById('modalRoot');
+ root.innerHTML=`<div class="modal-bg"><div class="modal"><div class="modal-head"><h3>ثبت‌نام در مدرسه‌یار</h3><button class="close" onclick="closeModal()">بستن</button></div>
+ <div class="notice">پس از ثبت‌نام، حساب تا زمان تأیید مدیر غیرفعال می‌ماند.</div>
+ <div class="field"><label>نام و نام خانوادگی</label><input id="regName" autocomplete="name"></div>
+ <div class="field"><label>ایمیل</label><input id="regEmail" type="email" autocomplete="email"></div>
+ <div class="field"><label>شماره تماس</label><input id="regPhone" type="tel" autocomplete="tel"></div>
+ <div class="field"><label>نوع حساب درخواستی</label><select id="regRole"><option value="student">دانش‌آموز</option><option value="teacher">دبیر</option></select></div>
+ <div class="field"><label>رمز عبور (حداقل ۸ نویسه)</label><input id="regPass" type="password" autocomplete="new-password"></div>
+ <div class="field"><label>تکرار رمز عبور</label><input id="regPass2" type="password" autocomplete="new-password"></div>
+ <div class="actions"><button class="btn" onclick="registerAccount()">ارسال درخواست ثبت‌نام</button></div><div id="regError" class="small" style="color:#b54b4b;margin-top:10px"></div></div></div>`;
+}
+async function registerAccount(){
+ const name=val('regName').trim(),email=val('regEmail').trim().toLowerCase(),phone=val('regPhone').trim(),role=val('regRole'),pass=val('regPass'),pass2=val('regPass2');
+ const e=document.getElementById('regError');e.textContent='';
+ if(!name||!email||!pass)return e.textContent='نام، ایمیل و رمز عبور الزامی است.';
+ if(pass.length<8)return e.textContent='رمز عبور باید حداقل ۸ نویسه باشد.';
+ if(pass!==pass2)return e.textContent='تکرار رمز عبور یکسان نیست.';
  try{
-  const u=await awConnect(email,p);
-  current={id:u.$id,first:u.name||'مدیر',last:'مدرسه',role:'admin'};
-  document.getElementById('loginView').classList.add('hidden');
-  document.getElementById('appView').classList.remove('hidden');
-  document.getElementById('userName').textContent=current.first;
-  document.getElementById('userRole').textContent='مدیر سامانه';
-  document.getElementById('userAvatar').textContent=(current.first||'م')[0];
-  page='dashboard';render();
-  awStatus('ورود به حساب موفق بود؛ در حال بررسی دسترسی جدول‌ها...',false);
-  const warnings=await awLoadCore();
-  render();
-  if(warnings.length){
-   awStatus('ورود موفق بود، اما دسترسی به بعضی جدول‌ها برقرار نیست: '+warnings.join(' | ')+' . مجوز خواندن جدول‌ها و شناسه پایگاه‌داده را بررسی کنید.',true);
-  }else{
-   awStatus('ورود و اتصال به جدول‌های دانش‌آموزان، دبیران و نمرات موفق بود.',false);
+  if(!window.Appwrite)throw new Error('کتابخانه Appwrite بارگذاری نشده است.');
+  if(!awClient){awClient=new Appwrite.Client().setEndpoint(APPWRITE_CONFIG.endpoint).setProject(APPWRITE_CONFIG.projectId);awAccount=new Appwrite.Account(awClient);awFunctions=new Appwrite.Functions(awClient);}
+  await awAccount.create({userId:Appwrite.ID.unique(),email,password:pass,name});
+  await awAccount.createEmailPasswordSession({email,password:pass});
+  awUser=await awAccount.get();
+  await secureCall({action:'register',full_name:name,email,phone,requested_role:role});
+  await awAccount.deleteSession({sessionId:'current'});awUser=null;
+  closeModal();document.getElementById('loginError').textContent='ثبت‌نام انجام شد. حساب شما در انتظار تأیید مدیر است.';
+ }catch(err){e.textContent=err.message||String(err);try{if(awAccount)await awAccount.deleteSession({sessionId:'current'});}catch(_){} }
+}
+async function login(){
+ const email=document.getElementById('loginUser').value.trim().toLowerCase(),password=document.getElementById('loginPass').value,err=document.getElementById('loginError');err.textContent='';
+ if(!email||!password){err.textContent='ایمیل و رمز عبور را وارد کنید.';return;}
+ const btn=document.querySelector('#loginView .btn.full');btn.disabled=true;btn.textContent='در حال بررسی...';
+ try{
+  if(!window.Appwrite)throw new Error('کتابخانه Appwrite بارگذاری نشده است.');
+  awClient=new Appwrite.Client().setEndpoint(APPWRITE_CONFIG.endpoint).setProject(APPWRITE_CONFIG.projectId);awAccount=new Appwrite.Account(awClient);awTables=new Appwrite.TablesDB(awClient);awFunctions=new Appwrite.Functions(awClient);
+  try{awUser=await awAccount.get();if((awUser.email||'').toLowerCase()!==email){await awAccount.deleteSession({sessionId:'current'});awUser=null;}}catch(_){awUser=null;}
+  if(!awUser){await awAccount.createEmailPasswordSession({email,password});awUser=await awAccount.get();}
+  const result=await secureCall({action:'me'});verifiedProfile=result.profile;
+  if(!verifiedProfile||verifiedProfile.status!=='active'){
+   await awAccount.deleteSession({sessionId:'current'});awUser=null;
+   throw new Error(verifiedProfile?.status==='rejected'?'درخواست حساب شما رد شده است.':'حساب شما هنوز توسط مدیر تأیید نشده است.');
   }
- }catch(e){
-  const message=e?.message||String(e);
-  err.textContent='ورود به حساب انجام نشد: '+message;
-  awStatus('ورود ناموفق بود: '+message+' . اگر پیام CORS یا hostname دیدید، دامنه dadshahimm-art.github.io را در Apps به‌عنوان Web platform ثبت کنید.',true);
- }
+  if(!['admin','student','teacher'].includes(verifiedProfile.role))throw new Error('نقش حساب معتبر نیست.');
+  current={id:awUser.$id,first:verifiedProfile.full_name||awUser.name||'کاربر',last:'',role:verifiedProfile.role};
+  document.getElementById('loginView').classList.add('hidden');document.getElementById('appView').classList.remove('hidden');
+  document.getElementById('userName').textContent=current.first;document.getElementById('userRole').textContent=({admin:'مدیر مدرسه',student:'دانش‌آموز',teacher:'دبیر'})[current.role];document.getElementById('userAvatar').textContent=current.first[0]||'م';
+  page='dashboard';render();
+  if(current.role==='admin'){const warnings=await awLoadCore();if(warnings.length)awStatus('ورود انجام شد؛ برخی جدول‌ها در دسترس نیستند: '+warnings.join(' | '),true);}
+  awStatus('ورود امن انجام شد. نقش و وضعیت حساب از سرور تأیید شد.');
+ }catch(e){err.textContent='ورود انجام نشد: '+(e.message||e);awStatus(e.message||String(e),true);}
  finally{btn.disabled=false;btn.textContent='ورود به سامانه';}
 }
-async function logout(){try{if(awAccount)await awAccount.deleteSession({sessionId:'current'});}catch(e){}awUser=null;current=null;document.getElementById('appView').classList.add('hidden');document.getElementById('loginView').classList.remove('hidden');document.getElementById('loginPass').value='';}
+async function approveAccount(userId,role,status){
+ if(current?.role!=='admin')return alert('فقط مدیر مجاز است.');
+ try{await secureCall({action:'review',user_id:userId,role,status});alert(status==='active'?'حساب تأیید و فعال شد.':'درخواست رد شد.');render();}
+ catch(e){alert('عملیات انجام نشد: '+(e.message||e));}
+}
+
+async function logout(){try{if(awAccount)await awAccount.deleteSession({sessionId:'current'});}catch(e){}awUser=null;verifiedProfile=null;current=null;document.getElementById('appView').classList.add('hidden');document.getElementById('loginView').classList.remove('hidden');document.getElementById('loginPass').value='';}
 function toggleMenu(){document.getElementById('sidebar').classList.toggle('open')}
-function navItems(){return current.role==='admin'?[['dashboard','▦','داشبورد'],['students','♙','دانش‌آموزان'],['teachers','♧','معلمان'],['classes','▤','کلاس‌ها'],['attendance','✓','حضور و غیاب'],['grades','★','ثبت نمرات'],['timetable','▦','برنامه هفتگی'],['announcements','♢','اطلاعیه‌ها'],['reports','▥','گزارش‌ها']]:[['dashboard','▦','داشبورد من'],['mygrades','★','نمرات من'],['myattendance','✓','حضور و غیاب'],['timetable','▦','برنامه هفتگی'],['announcements','♢','اطلاعیه‌ها']]}
-function render(){document.getElementById('sidebar').innerHTML='<div class="nav-title">منوی اصلی</div>'+navItems().map(n=>`<button class="nav ${page===n[0]?'active':''}" onclick="go('${n[0]}')"><span>${n[1]}</span>${n[2]}</button>`).join('')+(current.role==='admin'?'<div class="notice" style="margin-top:24px">اتصال ابری Appwrite<br>اطلاعات اصلی پس از ورود همگام می‌شود.</div>':'');document.getElementById('main').innerHTML=pages[page]?.()||pages.dashboard();document.getElementById('sidebar').classList.remove('open')}
+function navItems(){return current.role==='admin'?[['dashboard','▦','داشبورد'],['students','♙','دانش‌آموزان'],['teachers','♧','معلمان'],['classes','▤','کلاس‌ها'],['attendance','✓','حضور و غیاب'],['grades','★','ثبت نمرات'],['timetable','▦','برنامه هفتگی'],['announcements','♢','اطلاعیه‌ها'],['reports','▥','گزارش‌ها'],['accounts','♙','درخواست‌های عضویت']]:[['dashboard','▦','داشبورد من'],['mygrades','★','نمرات من'],['myattendance','✓','حضور و غیاب'],['timetable','▦','برنامه هفتگی'],['announcements','♢','اطلاعیه‌ها']]}
+function render(){document.getElementById('sidebar').innerHTML='<div class="nav-title">منوی اصلی</div>'+navItems().map(n=>`<button class="nav ${page===n[0]?'active':''}" onclick="go('${n[0]}')"><span>${n[1]}</span>${n[2]}</button>`).join('')+(current.role==='admin'?'<div class="notice" style="margin-top:24px">اتصال ابری Appwrite<br>اطلاعات جدول‌های متصل به Appwrite همگام می‌شوند؛ بخش‌های فاقد اتصال ابری فعلاً فقط در همین مرورگر ذخیره می‌شوند.</div>':'');document.getElementById('main').innerHTML=pages[page]?.()||pages.dashboard();document.getElementById('sidebar').classList.remove('open');if(page==='accounts'&&current.role==='admin')loadPendingAccounts()}
 function go(p){page=p;render()}
 function header(title,desc,action=''){return `<div class="pagehead"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
 function stat(label,val,icon,note=''){return `<div class="stat"><div class="stat-top"><span>${label}</span><span class="stat-icon">${icon}</span></div><strong>${val}</strong><small>${note}</small></div>`}
@@ -151,13 +176,14 @@ function studentName(id){let s=db.students.find(x=>x.id==id);return s?s.first+' 
 function className(id){return db.classes.find(x=>x.id==id)?.name||'—'}
 const pages={
 dashboard:()=>current.role==='admin'?adminDash():studentDash(),
-students:()=>{let rows=db.students.map(s=>`<tr><td>${esc(s.first+' '+s.last)}</td><td>${esc(s.code)}</td><td>${esc(className(s.classId))}</td><td>${esc(s.phone||'—')}</td><td><button class="btn secondary" onclick="editStudent(${s.id})">ویرایش</button> <button class="btn danger" onclick="del('students',${s.id})">حذف</button></td></tr>`).join('');return header('مدیریت دانش‌آموزان','ثبت، ویرایش و جست‌وجوی پرونده دانش‌آموزان',`<button class="btn" onclick="studentForm()">+ دانش‌آموز جدید</button>`)+`<div class="panel"><div class="toolbar"><input class="search" placeholder="جست‌وجو بر اساس نام یا کد..." oninput="filterRows(this,'studentTable')"></div><div class="table-wrap"><table id="studentTable"><thead><tr><th>نام و نام خانوادگی</th><th>کد دانش‌آموزی</th><th>کلاس</th><th>شماره تماس</th><th>عملیات</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="empty">دانش‌آموزی ثبت نشده است.</td></tr>'}</tbody></table></div></div>`},
-teachers:()=>header('مدیریت معلمان','اطلاعات کادر آموزشی مدرسه',`<button class="btn" onclick="teacherForm()">+ معلم جدید</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>نام معلم</th><th>درس تخصصی</th><th>شماره تماس</th><th>عملیات</th></tr></thead><tbody>${db.teachers.map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.subject)}</td><td>${esc(t.phone)}</td><td><button class="btn secondary" onclick="teacherForm(${t.id})">ویرایش</button> <button class="btn danger" onclick="del('teachers',${t.id})">حذف</button></td></tr>`).join('')}</tbody></table></div></div>`,
+students:()=>{let rows=db.students.map(s=>`<tr><td>${esc(s.first+' '+s.last)}</td><td>${esc(s.code)}</td><td>${esc(className(s.classId))}</td><td>${esc(s.phone||'—')}</td><td><button class="btn secondary" onclick="editStudent('${esc(s.id)}')">ویرایش</button> <button class="btn danger" onclick="del('students','${esc(s.id)}')">حذف</button></td></tr>`).join('');return header('مدیریت دانش‌آموزان','ثبت، ویرایش و جست‌وجوی پرونده دانش‌آموزان',`<button class="btn" onclick="studentForm()">+ دانش‌آموز جدید</button>`)+`<div class="panel"><div class="toolbar"><input class="search" placeholder="جست‌وجو بر اساس نام یا کد..." oninput="filterRows(this,'studentTable')"></div><div class="table-wrap"><table id="studentTable"><thead><tr><th>نام و نام خانوادگی</th><th>کد دانش‌آموزی</th><th>کلاس</th><th>شماره تماس</th><th>عملیات</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="empty">دانش‌آموزی ثبت نشده است.</td></tr>'}</tbody></table></div></div>`},
+teachers:()=>header('مدیریت معلمان','اطلاعات کادر آموزشی مدرسه',`<button class="btn" onclick="teacherForm()">+ معلم جدید</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>نام معلم</th><th>درس تخصصی</th><th>شماره تماس</th><th>عملیات</th></tr></thead><tbody>${db.teachers.map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.subject)}</td><td>${esc(t.phone)}</td><td><button class="btn secondary" onclick="teacherForm('${esc(t.id)}')">ویرایش</button> <button class="btn danger" onclick="del('teachers','${esc(t.id)}')">حذف</button></td></tr>`).join('')}</tbody></table></div></div>`,
 classes:()=>header('مدیریت کلاس‌ها','تعریف پایه، رشته و مسئول کلاس',`<button class="btn" onclick="classForm()">+ کلاس جدید</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>نام کلاس</th><th>پایه</th><th>رشته</th><th>دبیر راهنما</th><th>تعداد دانش‌آموز</th><th>عملیات</th></tr></thead><tbody>${db.classes.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.grade)}</td><td>${esc(c.field)}</td><td>${esc(c.teacher)}</td><td>${db.students.filter(s=>s.classId==c.id).length}</td><td><button class="btn secondary" onclick="classForm(${c.id})">ویرایش</button> <button class="btn danger" onclick="del('classes',${c.id})">حذف</button></td></tr>`).join('')}</tbody></table></div></div>`,
 attendance:()=>header('حضور و غیاب','ثبت وضعیت روزانه دانش‌آموزان',`<button class="btn" onclick="attendanceForm()">+ ثبت حضور و غیاب</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دانش‌آموز</th><th>کلاس</th><th>وضعیت</th></tr></thead><tbody>${db.attendance.slice().reverse().map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(studentName(a.studentId))}</td><td>${esc(className(a.classId))}</td><td><span class="pill ${a.status==='غایب'?'red':a.status==='تأخیر'?'gold':''}">${esc(a.status)}</span></td></tr>`).join('')||'<tr><td colspan="4" class="empty">هنوز گزارشی ثبت نشده است.</td></tr>'}</tbody></table></div></div>`,
-grades:()=>header('ثبت نمرات','ثبت نمره آزمون‌ها و مشاهده کارنامه',`<button class="btn" onclick="gradeForm()">+ ثبت نمره</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>درس</th><th>عنوان آزمون</th><th>نمره از ۲۰</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody>${db.grades.map(g=>`<tr><td>${esc(studentName(g.studentId))}</td><td>${esc(g.subject)}</td><td>${esc(g.exam)}</td><td><b>${g.score}</b></td><td>${esc(g.date)}</td><td><button class="btn danger" onclick="del('grades',${g.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">هنوز نمره‌ای ثبت نشده است.</td></tr>'}</tbody></table></div></div>`,
+grades:()=>header('ثبت نمرات','ثبت نمره آزمون‌ها و مشاهده کارنامه',`<button class="btn" onclick="gradeForm()">+ ثبت نمره</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>درس</th><th>عنوان آزمون</th><th>نمره از ۲۰</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody>${db.grades.map(g=>`<tr><td>${esc(studentName(g.studentId))}</td><td>${esc(g.subject)}</td><td>${esc(g.exam)}</td><td><b>${g.score}</b></td><td>${esc(g.date)}</td><td><button class="btn danger" onclick="del('grades','${esc(g.id)}')">حذف</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">هنوز نمره‌ای ثبت نشده است.</td></tr>'}</tbody></table></div></div>`,
 timetable:()=>header('برنامه هفتگی','برنامه کلاس‌ها و جلسات آموزشی')+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>روز</th><th>ساعت</th><th>کلاس</th><th>درس</th><th>دبیر</th></tr></thead><tbody>${db.timetable.map(t=>`<tr><td>${t.day}</td><td>${t.time}</td><td>${esc(className(t.classId))}</td><td>${esc(t.subject)}</td><td>${esc(t.teacher)}</td></tr>`).join('')}</tbody></table></div></div>`,
 announcements:()=>header('اطلاعیه‌ها','پیام‌های مهم مدرسه',current.role==='admin'?`<button class="btn" onclick="announcementForm()">+ اطلاعیه جدید</button>`:'')+`<div class="item-list">${db.announcements.slice().reverse().map(a=>`<div class="panel"><div class="panel-head"><b>${esc(a.title)}</b><span class="muted small">${esc(a.date)}</span></div><div class="muted" style="font-size:13px;line-height:2">${esc(a.body)}</div>${current.role==='admin'?`<div class="actions"><button class="btn danger" onclick="del('announcements',${a.id})">حذف</button></div>`:''}</div>`).join('')||'<div class="empty">اطلاعیه‌ای وجود ندارد.</div>'}</div>`,
+monthlyGrades:()=>header('نمرات ماهانه','ثبت و مشاهده نمرات ماهانه دانش‌آموزان',`<button class="btn" onclick="monthlyGradeForm()">+ ثبت نمره ماهانه</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>درس</th><th>ماه</th><th>سال تحصیلی</th><th>نمره</th><th>توضیحات</th></tr></thead><tbody>${(db.monthlyGrades||[]).map(m=>`<tr><td>${esc(studentName(m.studentId))}</td><td>${esc(m.subject)}</td><td>${esc(m.month)}</td><td>${esc(m.schoolYear)}</td><td>${esc(m.score)}</td><td>${esc(m.description)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">نمره ماهانه‌ای ثبت نشده است.</td></tr>'}</tbody></table></div></div>`,
 reports:()=>header('گزارش‌های مدرسه','خروجی اطلاعات دانش‌آموزان و نمرات')+`<div class="grid2"><div class="panel"><h3>گزارش دانش‌آموزان</h3><p class="muted small">دریافت فهرست دانش‌آموزان و کلاس‌ها در قالب CSV</p><button class="btn" onclick="exportCSV('students')">دریافت فایل دانش‌آموزان</button></div><div class="panel"><h3>گزارش نمرات</h3><p class="muted small">دریافت کارنامه ثبت‌شده دانش‌آموزان</p><button class="btn" onclick="exportCSV('grades')">دریافت فایل نمرات</button></div><div class="panel"><h3>گزارش حضور و غیاب</h3><p class="muted small">دریافت سوابق حضور و غیاب ثبت‌شده</p><button class="btn" onclick="exportCSV('attendance')">دریافت فایل حضور و غیاب</button></div></div>`,
 mygrades:()=>{let gs=db.grades.filter(g=>g.studentId==current.id);return header('نمرات من','کارنامه و نتایج آزمون‌های ثبت‌شده')+`<div class="stats">${stat('تعداد نمرات',gs.length,'★')}${stat('میانگین نمرات',gs.length?(gs.reduce((a,b)=>a+Number(b.score),0)/gs.length).toFixed(2):'—','◎')}</div><div class="panel"><div class="table-wrap"><table><thead><tr><th>درس</th><th>آزمون</th><th>نمره</th><th>تاریخ</th></tr></thead><tbody>${gs.map(g=>`<tr><td>${esc(g.subject)}</td><td>${esc(g.exam)}</td><td><b>${g.score}</b></td><td>${esc(g.date)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">هنوز نمره‌ای برای شما ثبت نشده است.</td></tr>'}</tbody></table></div></div>`},
 myattendance:()=>{let as=db.attendance.filter(a=>a.studentId==current.id);return header('حضور و غیاب من','سوابق حضور، غیبت و تأخیر')+`<div class="stats">${stat('روزهای ثبت‌شده',as.length,'▦')}${stat('غیبت‌ها',as.filter(a=>a.status==='غایب').length,'!')}</div><div class="panel"><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>وضعیت</th></tr></thead><tbody>${as.map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(a.status)}</td></tr>`).join('')||'<tr><td colspan="2" class="empty">سابقه‌ای ثبت نشده است.</td></tr>'}</tbody></table></div></div>`}
@@ -167,22 +193,50 @@ function studentDash(){let gs=db.grades.filter(g=>g.studentId==current.id),as=db
 function modal(title,body){document.getElementById('modalRoot').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modal-head"><h3>${title}</h3><button class="close" onclick="closeModal()">✕</button></div>${body}</div></div>`}
 function closeModal(){document.getElementById('modalRoot').innerHTML=''}
 function field(label,id,value='',type='text',opts=null){return `<div class="field"><label>${label}</label>${opts?`<select id="${id}">${opts.map(o=>`<option value="${esc(o[0])}" ${String(o[0])===String(value)?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:`<input id="${id}" type="${type}" value="${esc(value)}">`}</div>`}
-function studentForm(id=null){let s=id?db.students.find(x=>x.id==id):{};modal(id?'ویرایش دانش‌آموز':'ثبت دانش‌آموز جدید',`<div class="form-grid">${field('نام','sf',s.first||'')}${field('نام خانوادگی','sl',s.last||'')}${field('کد دانش‌آموزی / نام کاربری','sc',s.code||'')}${field('شماره تماس','sp',s.phone||'')}${field('کلاس','sclass',s.classId||db.classes[0]?.id||'', 'text',db.classes.map(c=>[c.id,c.name]))}${field('رمز عبور','spw','1234','text')}</div><div class="actions"><button class="btn" onclick="saveStudent(${id||'null'})">ذخیره اطلاعات</button><button class="btn ghost" onclick="closeModal()">انصراف</button></div>`)}
+function studentForm(id=null){let s=id?db.students.find(x=>x.id==id):{};modal(id?'ویرایش دانش‌آموز':'ثبت دانش‌آموز جدید',`<div class="form-grid">${field('نام','sf',s.first||'')}${field('نام خانوادگی','sl',s.last||'')}${field('کد دانش‌آموزی / نام کاربری','sc',s.code||'')}${field('شماره تماس (فعلاً فقط در همین مرورگر)','sp',s.phone||'')}${field('کلاس','sclass',s.classId||db.classes[0]?.id||'', 'text',db.classes.map(c=>[c.id,c.name]))}</div><div class="actions"><button class="btn" onclick="saveStudent(${id ? JSON.stringify(String(id)) : 'null'})">ذخیره اطلاعات</button><button class="btn ghost" onclick="closeModal()">انصراف</button></div>`)}
 function editStudent(id){studentForm(id)}
-function saveStudent(id){let first=val('sf'),last=val('sl'),username=val('sc');if(!first||!last||!username)return alert('نام، نام خانوادگی و کد دانش‌آموزی الزامی است.');let s=id?db.students.find(x=>x.id==id):{id:Date.now()};Object.assign(s,{first,last,code:username,username,classId:Number(val('sclass')),phone:val('sp')});if(!id){db.students.push(s);db.users.push({id:s.id,first,last,username,password:val('spw')||'1234',role:'student',classId:s.classId})}else{let u=db.users.find(x=>x.id==id);if(u)Object.assign(u,{first,last,username,classId:s.classId})}save();closeModal();render()}
-function teacherForm(id=null){let t=id?db.teachers.find(x=>x.id==id):{};modal(id?'ویرایش معلم':'ثبت معلم جدید',`<div class="form-grid">${field('نام و نام خانوادگی','tn',t.name||'')}${field('درس تخصصی','ts',t.subject||'')}${field('شماره تماس','tp',t.phone||'')}</div><div class="actions"><button class="btn" onclick="saveTeacher(${id||'null'})">ذخیره</button></div>`)}
-function saveTeacher(id){let o={name:val('tn'),subject:val('ts'),phone:val('tp')};if(!o.name)return alert('نام معلم را وارد کنید.');if(id)Object.assign(db.teachers.find(x=>x.id==id),o);else db.teachers.push({id:Date.now(),...o});save();closeModal();render()}
+async function saveStudent(id){let first=val('sf'),last=val('sl'),username=val('sc');if(!first||!last||!username)return alert('نام، نام خانوادگی و کد دانش‌آموزی الزامی است.');let s=id?db.students.find(x=>x.id==id):{id:Date.now()};Object.assign(s,{first,last,code:username,username,classId:val('sclass'),phone:val('sp')});if(!id){db.students.push(s);}else{let u=db.users.find(x=>x.id==id);if(u)Object.assign(u,{first,last,username,classId:s.classId})}save();closeModal();render()}
+function teacherForm(id=null){let t=id?db.teachers.find(x=>x.id==id):{};modal(id?'ویرایش معلم':'ثبت معلم جدید',`<div class="form-grid">${field('نام و نام خانوادگی','tn',t.name||'')}${field('درس تخصصی','ts',t.subject||'')}${field('شماره تماس','tp',t.phone||'')}</div><div class="actions"><button class="btn" onclick="saveTeacher(${id ? JSON.stringify(String(id)) : 'null'})">ذخیره</button></div>`)}
+async function saveTeacher(id){let o={name:val('tn'),subject:val('ts'),phone:val('tp')};if(!o.name)return alert('نام معلم را وارد کنید.');if(id)Object.assign(db.teachers.find(x=>x.id==id),o);else db.teachers.push({id:Date.now(),...o});save();closeModal();render()}
 function classForm(id=null){let c=id?db.classes.find(x=>x.id==id):{};modal(id?'ویرایش کلاس':'تعریف کلاس جدید',`<div class="form-grid">${field('نام کلاس','cn',c.name||'')}${field('پایه تحصیلی','cg',c.grade||'دهم')}${field('رشته','cf',c.field||'تجربی')}${field('دبیر راهنما','ct',c.teacher||'')}</div><div class="actions"><button class="btn" onclick="saveClass(${id||'null'})">ذخیره</button></div>`)}
 function saveClass(id){let o={name:val('cn'),grade:val('cg'),field:val('cf'),teacher:val('ct')};if(!o.name)return alert('نام کلاس الزامی است.');if(id)Object.assign(db.classes.find(x=>x.id==id),o);else db.classes.push({id:Date.now(),...o});save();closeModal();render()}
 function attendanceForm(){modal('ثبت حضور و غیاب',`<div class="form-grid">${field('تاریخ','ad',new Date().toLocaleDateString('fa-IR'))}${field('کلاس','ac',db.classes[0]?.id||'','text',db.classes.map(c=>[c.id,c.name]))}${field('دانش‌آموز','ast',db.students[0]?.id||'','text',db.students.map(s=>[s.id,s.first+' '+s.last]))}${field('وضعیت','as','حاضر','text',['حاضر','غایب','تأخیر'].map(x=>[x,x]))}</div><div class="actions"><button class="btn" onclick="saveAttendance()">ثبت</button></div>`)}
-function saveAttendance(){let sid=Number(val('ast')),st=db.students.find(s=>s.id==sid);if(!st)return alert('دانش‌آموزی انتخاب نشده است.');db.attendance.push({id:Date.now(),date:val('ad'),classId:Number(val('ac')),studentId:sid,status:val('as')});save();closeModal();render()}
+async function saveAttendance(){let sid=val('ast'),st=db.students.find(s=>s.id==sid);if(!st)return alert('دانش‌آموزی انتخاب نشده است.');db.attendance.push({id:Date.now(),date:val('ad'),classId:Number(val('ac')),studentId:sid,status:val('as')});save();closeModal();render()}
 function gradeForm(){modal('ثبت نمره جدید',`<div class="form-grid">${field('دانش‌آموز','gs',db.students[0]?.id||'','text',db.students.map(s=>[s.id,s.first+' '+s.last]))}${field('نام درس','gsub','زیست‌شناسی')}${field('عنوان آزمون','ge','آزمون میان‌ترم')}${field('نمره از ۲۰','gsc','20','number')}${field('تاریخ (میلادی، سال-ماه-روز)','gd',new Date().toISOString().slice(0,10))}</div><div class="actions"><button class="btn" onclick="saveGrade()">ثبت نمره</button></div>`)}
-function saveGrade(){let score=Number(val('gsc'));if(!Number.isFinite(score)||score<0||score>20)return alert('نمره باید بین صفر تا ۲۰ باشد.');db.grades.push({id:Date.now(),studentId:Number(val('gs')),subject:val('gsub'),exam:val('ge'),score,date:val('gd')});save();closeModal();render()}
+async function saveGrade(){let score=Number(val('gsc'));if(!Number.isFinite(score)||score<0||score>20)return alert('نمره باید بین صفر تا ۲۰ باشد.');db.grades.push({id:Date.now(),studentId:val('gs'),subject:val('gsub'),exam:val('ge'),score,date:val('gd')});save();closeModal();render()}
+function monthlyGradeForm(){modal('ثبت نمره ماهانه',`<div class="form-grid">${field('دانش‌آموز','ms',db.students[0]?.id||'','text',db.students.map(s=>[s.id,s.first+' '+s.last]))}${field('درس','mSubject','زیست‌شناسی')}${field('ماه','mMonth','مهر')}${field('سال تحصیلی','mYear','۱۴۰۵-۱۴۰۶')}${field('دبیر','mTeacher',db.teachers[0]?.id||'','text',db.teachers.map(t=>[t.id,t.name]))}${field('نمره','mScore','20','number')}</div><div class="field"><label>توضیحات</label><textarea id="mDesc" rows="3"></textarea></div><div class="actions"><button class="btn" onclick="saveMonthlyGrade()">ثبت نمره ماهانه</button></div>`)}
+function saveMonthlyGrade(){let score=Number(val('mScore'));if(!val('ms')||!Number.isFinite(score)||score<0||score>20)return alert('دانش‌آموز و نمره معتبر را وارد کنید.');db.monthlyGrades.push({id:String(Date.now()),studentId:val('ms'),subject:val('mSubject'),month:val('mMonth'),schoolYear:val('mYear'),teacherId:val('mTeacher'),description:val('mDesc'),score});save();closeModal();render()}
 function announcementForm(){modal('ایجاد اطلاعیه',`${field('عنوان اطلاعیه','at') }<div class="field"><label>متن اطلاعیه</label><textarea id="ab" rows="4"></textarea></div>${field('تاریخ','adt',new Date().toLocaleDateString('fa-IR'))}<div class="actions"><button class="btn" onclick="saveAnnouncement()">انتشار اطلاعیه</button></div>`)}
 function saveAnnouncement(){if(!val('at')||!val('ab'))return alert('عنوان و متن اطلاعیه را وارد کنید.');db.announcements.push({id:Date.now(),title:val('at'),body:val('ab'),date:val('adt')});save();closeModal();render()}
 function val(id){return document.getElementById(id)?.value||''}
-function del(key,id){if(!confirm('از حذف این مورد مطمئن هستید؟'))return;db[key]=db[key].filter(x=>x.id!=id);if(key==='students')db.users=db.users.filter(x=>x.id!=id);save();render()}
+async function del(key,id){if(!confirm('از حذف این مورد مطمئن هستید؟'))return;const tableMap={students:APPWRITE_CONFIG.tables.students,teachers:APPWRITE_CONFIG.tables.teachers,grades:APPWRITE_CONFIG.tables.grades,attendance:APPWRITE_CONFIG.tables.attendance,monthlyGrades:APPWRITE_CONFIG.tables.monthlyGrades};if(tableMap[key])await awDeleteRow(tableMap[key],id);db[key]=db[key].filter(x=>String(x.id)!==String(id));save();render()}
 function filterRows(input,tableId){let q=input.value.toLowerCase();document.querySelectorAll('#'+tableId+' tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?'':'none')}
 function exportCSV(type){let rows,filename;if(type==='students'){rows=[['نام','نام خانوادگی','کد','کلاس','تلفن'],...db.students.map(s=>[s.first,s.last,s.code,className(s.classId),s.phone])];filename='students.csv'}else if(type==='grades'){rows=[['دانش‌آموز','درس','آزمون','نمره','تاریخ'],...db.grades.map(g=>[studentName(g.studentId),g.subject,g.exam,g.score,g.date])];filename='grades.csv'}else{rows=[['تاریخ','دانش‌آموز','کلاس','وضعیت'],...db.attendance.map(a=>[a.date,studentName(a.studentId),className(a.classId),a.status])];filename='attendance.csv'}let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=filename;a.click();URL.revokeObjectURL(a.href)}
+
+// --- مدرسه‌یار: ماژول‌های توسعه‌یافته (نسخه پایه رابط کاربری) ---
+Object.assign(db,{monthlyGrades:db.monthlyGrades||[],homeworks:db.homeworks||[],onlineExams:db.onlineExams||[],discipline:db.discipline||[],finance:db.finance||[],surveys:db.surveys||[],meetings:db.meetings||[],parents:db.parents||[]});
+const _oldNavItems=navItems;
+navItems=function(){if(current.role!=='admin')return _oldNavItems();return [
+['dashboard','▦','داشبورد'],['students','♙','دانش‌آموزان'],['teachers','♧','دبیران'],['parents','♧','والدین و ارتباط فرزندان'],['classes','▤','کلاس‌ها'],['attendance','✓','حضور و غیاب'],['grades','★','نمرات و کارنامه'],['monthlyGrades','▤','نمرات ماهانه'],['homeworks','✎','تکالیف آنلاین'],['onlineExams','▣','آزمون آنلاین'],['discipline','⚑','موارد انضباطی'],['meetings','◉','کلاس آنلاین گوگل میت'],['finance','◇','امور مالی'],['surveys','☷','نظرسنجی'],['timetable','▦','برنامه هفتگی'],['announcements','♢','اخبار و اطلاعیه‌ها'],['reports','▥','گزارش‌ها'],['accounts','♙','مدیریت حساب‌های کاربری']];};
+function simpleList(title,desc,items,addLabel,addFn,cols){return header(title,desc,`<button class="btn" onclick="${addFn}()">+ ${addLabel}</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr>${cols.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${items||`<tr><td colspan="${cols.length}" class="empty">هنوز موردی ثبت نشده است.</td></tr>`}</tbody></table></div></div>`}
+function addSimple(kind,title,labels,keys){modal(title,`<div class="form-grid">${labels.map((l,i)=>field(l,'x'+i,'')).join('')}</div><div class="actions"><button class="btn" onclick="saveSimple('${kind}',${JSON.stringify(keys)})">ذخیره</button></div>`)}
+function saveSimple(kind,keys){let o={id:Date.now(),createdAt:new Date().toISOString()};keys.forEach((k,i)=>o[k]=val('x'+i));db[kind].push(o);saveLocalOnly();closeModal();render();}
+pages.parents=()=>simpleList('والدین و ارتباط فرزندان','ثبت والدین و اتصال به پرونده فرزندان',db.parents.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.username)}</td><td>${esc(p.children)}</td><td>${esc(p.phone)}</td></tr>`).join(''),'والد جدید',"addSimple('parents','ثبت والدین',['نام و نام خانوادگی','نام کاربری','کد/نام فرزندان','شماره تماس'],['name','username','children','phone'])",['نام والد','نام کاربری','فرزندان متصل','تلفن']);
+pages.homeworks=()=>simpleList('تکالیف آنلاین','تعریف تکلیف و درج لینک یا توضیحات برای دانش‌آموزان',db.homeworks.map(h=>`<tr><td>${esc(h.title)}</td><td>${esc(h.className)}</td><td>${esc(h.due)}</td><td>${esc(h.details)}</td></tr>`).join(''),'تکلیف جدید',"addSimple('homeworks','تعریف تکلیف',['عنوان تکلیف','کلاس','مهلت تحویل','توضیحات یا لینک'],['title','className','due','details'])",['عنوان','کلاس','مهلت','توضیحات']);
+pages.onlineExams=()=>simpleList('آزمون آنلاین','ثبت مشخصات آزمون و لینک اجرای آن',db.onlineExams.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.className)}</td><td>${esc(x.date)}</td><td>${esc(x.url)}</td></tr>`).join(''),'آزمون جدید',"addSimple('onlineExams','تعریف آزمون آنلاین',['عنوان آزمون','کلاس','تاریخ و ساعت','لینک آزمون'],['title','className','date','url'])",['عنوان','کلاس','زمان','لینک']);
+pages.discipline=()=>simpleList('موارد انضباطی','ثبت رویدادهای انضباطی دانش‌آموزان',db.discipline.map(x=>`<tr><td>${esc(x.student)}</td><td>${esc(x.kind)}</td><td>${esc(x.date)}</td><td>${esc(x.note)}</td></tr>`).join(''),'مورد جدید',"addSimple('discipline','ثبت مورد انضباطی',['نام دانش‌آموز','نوع مورد','تاریخ','شرح'],['student','kind','date','note'])",['دانش‌آموز','نوع','تاریخ','شرح']);
+pages.meetings=()=>header('کلاس آنلاین با Google Meet','لینک جلسه را ثبت کنید تا کاربران از داخل مدرسه‌یار وارد کلاس شوند.',`<button class="btn" onclick="addSimple('meetings','ثبت جلسه گوگل میت',['عنوان جلسه','کلاس','تاریخ و ساعت','لینک Google Meet'],['title','className','date','url'])">+ ثبت جلسه</button>`)+`<div class="panel"><div class="table-wrap"><table><thead><tr><th>جلسه</th><th>کلاس</th><th>زمان</th><th>ورود</th></tr></thead><tbody>${db.meetings.map(m=>`<tr><td>${esc(m.title)}</td><td>${esc(m.className)}</td><td>${esc(m.date)}</td><td><a class="btn" target="_blank" rel="noopener" href="${esc(m.url)}">ورود به Google Meet</a></td></tr>`).join('')||'<tr><td colspan="4" class="empty">جلسه‌ای ثبت نشده است.</td></tr>'}</tbody></table></div></div>`;
+pages.finance=()=>simpleList('امور مالی','ثبت شهریه و پرداخت‌ها',db.finance.map(x=>`<tr><td>${esc(x.student)}</td><td>${esc(x.title)}</td><td>${esc(x.amount)}</td><td>${esc(x.status)}</td></tr>`).join(''),'تراکنش جدید',"addSimple('finance','ثبت امور مالی',['نام دانش‌آموز','شرح','مبلغ (ریال)','وضعیت پرداخت'],['student','title','amount','status'])",['دانش‌آموز','شرح','مبلغ','وضعیت']);
+pages.surveys=()=>simpleList('نظرسنجی','تعریف نظرسنجی برای خانواده‌ها و دانش‌آموزان',db.surveys.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.audience)}</td><td>${esc(x.question)}</td></tr>`).join(''),'نظرسنجی جدید',"addSimple('surveys','تعریف نظرسنجی',['عنوان','مخاطبان','پرسش'],['title','audience','question'])",['عنوان','مخاطبان','پرسش']);
+pages.accounts=()=>header('مدیریت حساب‌های کاربری','درخواست‌ها از سرور دریافت می‌شوند؛ فقط مدیر تأییدشده می‌تواند نقش و وضعیت را تغییر دهد.',`<button class="btn" onclick="loadPendingAccounts()">به‌روزرسانی درخواست‌ها</button>`)+`<div id="pendingAccounts" class="panel"><p>برای مشاهده درخواست‌ها، دکمه «به‌روزرسانی درخواست‌ها» را بزنید.</p></div>`;
+async function loadPendingAccounts(){
+ if(current?.role!=='admin')return alert('دسترسی مدیر لازم است.');
+ const box=document.getElementById('pendingAccounts');if(box)box.innerHTML='در حال دریافت درخواست‌ها...';
+ try{const r=await secureCall({action:'pending'});const rows=r.items||[];
+ if(box)box.innerHTML=rows.length?`<div class="table-wrap"><table><thead><tr><th>نام</th><th>ایمیل</th><th>تلفن</th><th>نقش درخواستی</th><th>عملیات</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.email)}</td><td>${esc(x.phone||'—')}</td><td><select id="role_${esc(x.user_id)}"><option value="student" ${x.role==='student'?'selected':''}>دانش‌آموز</option><option value="teacher" ${x.role==='teacher'?'selected':''}>دبیر</option></select></td><td><button class="btn" onclick="approveAccount('${esc(x.user_id)}',document.getElementById('role_${esc(x.user_id)}').value,'active')">تأیید</button> <button class="btn danger" onclick="approveAccount('${esc(x.user_id)}','${esc(x.role)}','rejected')">رد</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">درخواست در انتظار تأییدی وجود ندارد.</p>';
+ }catch(e){if(box)box.innerHTML=`<p class="notice">دریافت درخواست‌ها ناموفق بود: ${esc(e.message||e)}</p>`;}
+}
+
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!document.getElementById('loginView').classList.contains('hidden'))login()});
+// توجه امنیتی: دسترسی نقش‌ها فقط از secureCall و تابع سرور می‌آید؛ هرگز current.role را از ورودی کاربر نگیرید.
 </script></body></html>
