@@ -120,18 +120,18 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     msg($('authMsg'),'در حال ایجاد حساب...','hint');
     const email=$('regEmail').value.trim(), password=$('regPassword').value;
     const role=$('regRole').value;
-    const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:$('regName').value.trim()}}});
+    const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:$('regName').value.trim(),username:$('regUsername').value.trim(),phone:$('regPhone').value.trim(),requested_role:role}}});
     if(error){msg($('authMsg'),'ثبت‌نام ناموفق: '+error.message);return;}
     if(!data.user){msg($('authMsg'),'حساب ایجاد نشد؛ دوباره تلاش کنید.');return;}
-    // اگر تأیید ایمیل فعال باشد، تا پیش از تأیید ایمیل نشست و uid در دسترس نیست.
+    // اطلاعات درخواست در metadata ذخیره می‌شود تا پس از تأیید ایمیل نیز قابل بازیابی باشد.
     const sessionUser=data.user;
     if(!data.session){
-      msg($('authMsg'),'حساب ساخته شد. ابتدا ایمیل خود را تأیید کنید؛ سپس وارد شوید تا پروفایل در انتظار تأیید ثبت شود.','success');
+      msg($('authMsg'),'حساب ورود ساخته شد. ایمیل خود را تأیید کنید و سپس با همان ایمیل و رمز وارد شوید؛ درخواست مدرسه‌ای هنگام ورود ثبت می‌شود.','success');
       return;
     }
     const row={user_id:sessionUser.id,username:$('regUsername').value.trim(),full_name:$('regName').value.trim(),phone:$('regPhone').value.trim()||null,email,role,status:'pending'};
     const {error:profileError}=await client.from('user_profiles').insert(row);
-    if(profileError){msg($('authMsg'),'حساب ورود ساخته شد، اما ثبت پروفایل ناموفق بود: '+profileError.message+'؛ لطفاً با مدیر سامانه تماس بگیرید.');return;}
+    if(profileError){msg($('authMsg'),'حساب ورود ساخته شد، اما ثبت پروفایل ناموفق بود: '+profileError.message+'؛ دوباره وارد شوید یا با مدیر سامانه تماس بگیرید.');return;}
     msg($('authMsg'),'ثبت‌نام انجام شد و درخواست شما در انتظار تأیید مدیر است.','success');
     await loadSession(sessionUser);
   });
@@ -141,7 +141,34 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     const {data,error}=await client.from('user_profiles').select('user_id,username,full_name,email,role,status,phone').eq('user_id',user.id).maybeSingle();
     if(error){msg($('authMsg'),'دریافت پروفایل ناموفق بود: '+error.message);return;}
     profile=data;
-    if(!profile){show($('pendingSection'),false);show($('appSection'),false);show($('authSection'),true);msg($('authMsg'),'برای این حساب پروفایل مدرسه‌ای پیدا نشد. با مدیر سامانه تماس بگیرید.');return;}
+    if(!profile){
+      const meta=user.user_metadata||{};
+      const requestedRole=meta.requested_role;
+      if(['teacher','student','parent'].includes(requestedRole)){
+        const newProfile={user_id:user.id,username:meta.username||null,full_name:meta.full_name||user.email,phone:meta.phone||null,email:user.email,role:requestedRole,status:'pending'};
+        const {error:insertError}=await client.from('user_profiles').insert(newProfile);
+        if(insertError){show($('pendingSection'),false);show($('appSection'),false);show($('authSection'),true);msg($('authMsg'),'ساخت درخواست مدرسه‌ای انجام نشد: '+insertError.message+'؛ با مدیر سامانه تماس بگیرید.');return;}
+        const {data:created,error:reloadError}=await client.from('user_profiles').select('user_id,username,full_name,email,role,status,phone').eq('user_id',user.id).maybeSingle();
+        if(reloadError||!created){show($('authSection'),true);msg($('authMsg'),'درخواست ثبت شد، اما دریافت آن با خطا روبه‌رو شد. یک بار خارج و دوباره وارد شوید.');return;}
+        profile=created;
+      } else {
+        show($('pendingSection'),false);show($('appSection'),false);show($('authSection'),true);
+        $('authMsg').innerHTML=`<div class="notice">این حساب قبلاً ساخته شده، اما اطلاعات درخواست مدرسه‌ای آن ثبت نشده است. لطفاً فرم زیر را تکمیل کنید تا درخواست شما برای مدیر ارسال شود.</div>
+          <form id="completeProfileForm"><label>نام و نام خانوادگی</label><input id="completeName" required maxlength="100" value="${escapeHtml(meta.full_name||'')}">
+          <label>نام کاربری</label><input id="completeUsername" required maxlength="60" value="${escapeHtml(meta.username||'')}">
+          <label>شماره تلفن</label><input id="completePhone" type="tel" value="${escapeHtml(meta.phone||'')}">
+          <label>نوع حساب درخواستی</label><select id="completeRole"><option value="student">دانش‌آموز</option><option value="teacher">دبیر</option><option value="parent">والد</option></select>
+          <button type="submit" style="width:100%;margin-top:16px">ارسال درخواست برای مدیر</button></form>`;
+        $('completeProfileForm').addEventListener('submit',async ev=>{
+          ev.preventDefault();
+          const requested={user_id:user.id,username:$('completeUsername').value.trim(),full_name:$('completeName').value.trim(),phone:$('completePhone').value.trim()||null,email:user.email,role:$('completeRole').value,status:'pending'};
+          const {error:saveError}=await client.from('user_profiles').insert(requested);
+          if(saveError){msg($('authMsg'),'ثبت درخواست ناموفق بود: '+saveError.message);return;}
+          await loadSession(user);
+        });
+        return;
+      }
+    }
     show($('authSection'),false);show($('setupNotice'),false);
     if(profile.status!=='active' && profile.role!=='admin'){
       show($('pendingSection'),true);show($('appSection'),false);show($('logoutBtn'),true);$('headerUser').textContent=profile.full_name||user.email;return;
