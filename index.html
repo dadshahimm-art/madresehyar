@@ -201,6 +201,7 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     if(activeView==='users' && profile.role==='admin'){renderUsers(view);return;}
     if(activeView==='grades'){renderGrades(view);return;}
     if(activeView==='timetable'){renderTimetable(view);return;}
+    if(activeView==='attendance'){renderAttendance(view);return;}
     if(activeView==='classes' && profile.role==='teacher'){renderTeacherClasses(view);return;}
     const labels={home:'نمای کلی',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',homework:'تکالیف و آزمون‌ها',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
     const title=(menus[profile.role]||menus.student).find(x=>x[0]===activeView)?.[1]||labels[activeView]||'بخش سامانه';
@@ -308,6 +309,64 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
       }
     }catch(e){showDbError(view,'برنامه هفتگی',e);}
   }
+  async function renderAttendance(view){
+    setViewHtml(view,'حضور و غیاب','<p class="hint">در حال دریافت اطلاعات...</p>');
+    try{
+      const isRecorder=profile.role==='teacher'||profile.role==='admin';
+      let classes=[], childIds=[];
+      if(isRecorder){
+        if(profile.role==='teacher') classes=await getClassesForCurrent();
+        else {const q=await client.from('school_classes').select('id,class_name,grade_level').order('class_name');if(q.error)throw q.error;classes=q.data||[];}
+      }else if(profile.role==='parent'){
+        const q=await client.from('school_guardians').select('student_id').eq('parent_id',currentUser.id);
+        if(q.error)throw q.error;childIds=[...new Set((q.data||[]).map(x=>x.student_id))];
+      }
+      const classOptions=classes.map(c=>`<option value="${c.id}">${escapeHtml(c.class_name)} · ${escapeHtml(c.grade_level||'')}</option>`).join('');
+      const form=isRecorder?`<form id="attendanceForm"><div class="grid2"><div><label>کلاس</label><select id="aClass" required><option value="">انتخاب کلاس</option>${classOptions}</select></div><div><label>دانش‌آموز</label><select id="aStudent" required><option value="">ابتدا کلاس را انتخاب کنید</option></select></div><div><label>تاریخ</label><input id="aDate" type="date" value="${new Date().toISOString().slice(0,10)}" required></div><div><label>وضعیت حضور</label><select id="aStatus" required><option value="present">حاضر</option><option value="absent">غایب</option><option value="late">تأخیر</option><option value="excused">غیبت موجه</option></select></div></div><label>توضیحات (اختیاری)</label><input id="aDescription" maxlength="500" placeholder="توضیح کوتاه"><div class="form-actions"><button type="submit">ثبت حضور و غیاب</button></div><div id="attendanceMsg" aria-live="polite"></div></form><hr>`:'';
+      const statusNames={present:'حاضر',absent:'غایب',late:'تأخیر',excused:'غیبت موجه'};
+      const listHtml=`<h3>سوابق حضور و غیاب</h3><div id="attendanceList"><p class="hint">در حال دریافت سوابق...</p></div>`;
+      const intro=profile.role==='parent'&&!childIds.length?'<div class="notice">هنوز فرزندی به این حساب ولی متصل نشده است.</div>':'';
+      setViewHtml(view,'حضور و غیاب',intro+form+listHtml);
+      if(isRecorder){
+        $('aClass').onchange=async()=>{
+          const sel=$('aStudent');sel.innerHTML='<option value="">در حال دریافت...</option>';
+          try{const students=await getStudentsForClass($('aClass').value);sel.innerHTML=students.length?students.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join(''):'<option value="">دانش‌آموزی در این کلاس نیست</option>';}
+          catch(e){sel.innerHTML='<option value="">خطا در دریافت دانش‌آموزان</option>';msg($('attendanceMsg'),e.message);}
+        };
+        $('attendanceForm').onsubmit=async e=>{
+          e.preventDefault();const row={class_id:$('aClass').value,student_id:$('aStudent').value,teacher_id:currentUser.id,attendance_date:$('aDate').value,status:$('aStatus').value,description:$('aDescription').value.trim()||null};
+          const {error}=await client.from('school_attendance').insert(row);
+          if(error){msg($('attendanceMsg'),'ثبت حضور و غیاب ناموفق بود: '+error.message);return;}
+          msg($('attendanceMsg'),'حضور و غیاب با موفقیت ذخیره شد.','success');$('aDescription').value='';await loadAttendanceList();
+        };
+      }
+      async function loadAttendanceList(){
+        const box=$('attendanceList');if(!box)return;box.innerHTML='<p class="hint">در حال دریافت سوابق...</p>';
+        let query=client.from('school_attendance').select('id,class_id,student_id,teacher_id,attendance_date,status,description').order('attendance_date',{ascending:false}).limit(200);
+        if(profile.role==='teacher')query=query.eq('teacher_id',currentUser.id);
+        if(profile.role==='student')query=query.eq('student_id',currentUser.id);
+        if(profile.role==='parent'){
+          if(!childIds.length){box.innerHTML='<div class="empty">برای این حساب سابقه‌ای ثبت نشده است.</div>';return;}
+          query=query.in('student_id',childIds);
+        }
+        const {data:rows,error}=await query;
+        if(error){box.innerHTML=`<p class="error">دریافت سوابق ناموفق بود: ${escapeHtml(error.message)}</p>`;return;}
+        if(!rows||!rows.length){box.innerHTML='<div class="empty">هنوز سابقه حضور و غیابی برای نمایش وجود ندارد.</div>';return;}
+        const studentIds=[...new Set(rows.map(r=>r.student_id))],classIds=[...new Set(rows.map(r=>r.class_id))];
+        let studentNames={},classNames={};
+        const [peopleResult,classResult]=await Promise.all([
+          client.from('user_profiles').select('user_id,full_name,username').in('user_id',studentIds),
+          client.from('school_classes').select('id,class_name').in('id',classIds)
+        ]);
+        (peopleResult.data||[]).forEach(p=>studentNames[p.user_id]=p.full_name||p.username||'');
+        (classResult.data||[]).forEach(c=>classNames[c.id]=c.class_name);
+        box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دانش‌آموز</th><th>کلاس</th><th>وضعیت</th><th>توضیحات</th>${profile.role==='teacher'?'<th>اصلاح وضعیت</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td>${faDate(r.attendance_date)}</td><td>${escapeHtml(studentNames[r.student_id]||'—')}</td><td>${escapeHtml(classNames[r.class_id]||'—')}</td><td><span class="badge">${statusNames[r.status]||escapeHtml(r.status)}</span></td><td>${escapeHtml(r.description||'—')}</td>${profile.role==='teacher'?`<td><div class="row-actions"><select class="attendance-status" data-id="${r.id}">${Object.entries(statusNames).map(([v,n])=>`<option value="${v}" ${r.status===v?'selected':''}>${n}</option>`).join('')}</select><button class="attendance-update" data-id="${r.id}">ذخیره</button></div></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+        box.querySelectorAll('.attendance-update').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.id,select=box.querySelector(`.attendance-status[data-id="${id}"]`);btn.disabled=true;const {error}=await client.from('school_attendance').update({status:select.value}).eq('id',id);btn.disabled=false;if(error){alert('اصلاح حضور و غیاب ناموفق بود: '+error.message);return;}await loadAttendanceList();});
+      }
+      await loadAttendanceList();
+    }catch(e){showDbError(view,'حضور و غیاب',e);}
+  }
+
   async function renderApprovals(view){
     view.innerHTML='<div class="panel"><h3>درخواست‌های در انتظار تأیید</h3><p class="hint">در حال دریافت فهرست...</p></div>';
     const {data,error}=await client.from('user_profiles').select('user_id,username,full_name,email,phone,role,status,created_at').eq('status','pending').order('created_at',{ascending:true});
