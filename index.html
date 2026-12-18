@@ -108,13 +108,13 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     <div id="windowBody" class="app-window-body"></div>
   </section>
 </div>
-<div class="footer">مدرسه‌یار · نسخه <span id="footerVersion">1.2.0</span> · سامانه متصل به آریانت</div>
+<div class="footer">مدرسه‌یار · نسخه <span id="footerVersion">1.2.1</span> · سامانه متصل به آریانت</div>
 </main>
 
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   const $ = id => document.getElementById(id);
   let client = null, currentUser = null, profile = null, activeView = 'home';
   const roleNames = {super_admin:'مدیر کل سامانه',admin:'مدیر مدرسه',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'};
@@ -597,12 +597,25 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     if(plansResult.error){view.innerHTML=`<div class="panel"><h3>مدیریت مالی و اشتراک‌ها</h3><p class="error">دریافت تعرفه‌ها ناموفق بود: ${escapeHtml(plansResult.error.message)}</p><p class="hint">دسترسی مدیرکل و سیاست‌های RLS جدول را بررسی کنید.</p></div>`;return;}
     const plans={};(plansResult.data||[]).forEach(x=>plans[x.role]=x);
     const money=n=>Number(n||0).toLocaleString('fa-IR')+' تومان';
-    const planRows=roles.map(([role,label])=>{const p=plans[role]||{};return `<tr data-role="${role}"><td><b>${label}</b></td><td><input class="finance-price" type="number" min="0" step="1000" value="${Number(p.monthly_price_toman??({'teacher':30000,'student':20000,'parent':15000}[role]))}" aria-label="تعرفه ماهانه ${label}"></td><td><input class="finance-trial" type="number" min="0" max="30" step="1" value="${Number(p.trial_days??7)}" aria-label="روز آزمایشی ${label}"></td><td>${p.updated_at?new Date(p.updated_at).toLocaleDateString('fa-IR'):'—'}</td><td><button class="save-plan">ذخیره تعرفه</button></td></tr>`;}).join('');
+    // تبدیل ارقام فارسی و عربی به انگلیسی و خواندن عدد صحیح بدون تبدیل خطا به صفر
+    const parseLocalizedInteger = raw => {
+      let value=String(raw??'').trim()
+        .replace(/[۰-۹]/g, ch => String(ch.charCodeAt(0)-0x06F0))
+        .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0)-0x0660))
+        .replace(/[٬,،\s\u00A0\u202F]/g, '');
+      if(!value || !/^\d+$/.test(value)) return null;
+      const number=Number(value);
+      return Number.isSafeInteger(number) ? number : null;
+    };
+    const planRows=roles.map(([role,label])=>{const p=plans[role]||{};return `<tr data-role="${role}"><td><b>${label}</b></td><td><input class="finance-price" type="text" inputmode="numeric" dir="ltr" lang="en" autocomplete="off" value="${Number(p.monthly_price_toman??({'teacher':30000,'student':20000,'parent':15000}[role]))}" aria-label="تعرفه ماهانه ${label}"></td><td><input class="finance-trial" type="text" inputmode="numeric" dir="ltr" lang="en" autocomplete="off" value="${Number(p.trial_days??7)}" aria-label="روز آزمایشی ${label}"></td><td>${p.updated_at?new Date(p.updated_at).toLocaleDateString('fa-IR'):'—'}</td><td><button class="save-plan">ذخیره تعرفه</button></td></tr>`;}).join('');
     const history=historyResult.error?`<p class="error">دریافت تاریخچه ناموفق بود: ${escapeHtml(historyResult.error.message)}</p>`:((historyResult.data||[]).length?`<div class="table-wrap"><table><thead><tr><th>نقش</th><th>قیمت قبلی</th><th>قیمت جدید</th><th>آزمایشی قبلی/جدید</th><th>زمان تغییر</th><th>تغییردهنده</th></tr></thead><tbody>${historyResult.data.map(h=>`<tr><td>${escapeHtml(roleNames[h.role]||h.role||'—')}</td><td>${money(h.old_monthly_price_toman)}</td><td>${money(h.new_monthly_price_toman)}</td><td>${escapeHtml(h.old_trial_days??'—')} / ${escapeHtml(h.new_trial_days??'—')}</td><td>${h.changed_at?new Date(h.changed_at).toLocaleString('fa-IR'):'—'}</td><td>${escapeHtml(h.changed_by||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">هنوز تغییری در تعرفه‌ها ثبت نشده است. تغییرات بعدی به‌صورت خودکار در این بخش نمایش داده می‌شوند.</div>');
     view.innerHTML=`<div class="panel"><div class="section-title"><h3>تعرفه اشتراک ماهانه</h3><span class="badge active">ویژه مدیرکل</span></div><p class="hint">تعرفه‌ها از پایگاه داده خوانده می‌شوند و با ذخیره، تغییرات در تاریخچه ثبت می‌شود. دوره آزمایشی هر نقش نیز از این بخش قابل تنظیم است.</p><div class="table-wrap"><table><thead><tr><th>نوع حساب</th><th>قیمت ماهانه (تومان)</th><th>دوره آزمایشی (روز)</th><th>آخرین بروزرسانی</th><th>عملیات</th></tr></thead><tbody>${planRows}</tbody></table></div><div id="financeMsg" aria-live="polite"></div></div><div class="panel"><h3>تاریخچه تغییر تعرفه‌ها</h3>${history}</div><div class="notice">مدیرکل و مدیر مدرسه رایگان هستند. این بخش مدیریت تعرفه‌ها را انجام می‌دهد؛ اتصال درگاه پرداخت، آغاز/تمدید اشتراک و اعمال محدودیت پس از انقضا هنوز نیازمند پیاده‌سازی جداگانه است. تغییر تعرفه در این صفحه به‌تنهایی سازوکار حفظ قیمت اشتراک فعال را اجرا نمی‌کند.</div>`;
     view.querySelectorAll('.save-plan').forEach(btn=>btn.onclick=async()=>{
-      const tr=btn.closest('tr'),role=tr.dataset.role,price=Number(tr.querySelector('.finance-price').value),trial=Number(tr.querySelector('.finance-trial').value);
-      if(!Number.isSafeInteger(price)||price<0||!Number.isInteger(trial)||trial<0||trial>30){msg($('financeMsg'),'قیمت باید عدد صحیح نامنفی و دوره آزمایشی بین صفر تا ۳۰ روز باشد.');return;}
+      const tr=btn.closest('tr'),role=tr.dataset.role;
+      const price=parseLocalizedInteger(tr.querySelector('.finance-price').value);
+      const trial=parseLocalizedInteger(tr.querySelector('.finance-trial').value);
+      if(price===null || price<0){msg($('financeMsg'),'مبلغ تعرفه معتبر نیست. فقط عدد صحیح نامنفی وارد کنید؛ ارقام فارسی، عربی و انگلیسی پذیرفته می‌شوند.');return;}
+      if(trial===null || trial<0 || trial>30){msg($('financeMsg'),'دوره آزمایشی باید عدد صحیحی بین صفر تا ۳۰ روز باشد.');return;}
       btn.disabled=true;btn.textContent='در حال ذخیره...';
       const {error}=await client.from('platform_subscription_plans').upsert({role,monthly_price_toman:price,trial_days:trial,effective_from:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:'role'});
       btn.disabled=false;btn.textContent='ذخیره تعرفه';
