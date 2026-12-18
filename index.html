@@ -28,6 +28,19 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
 .profile-code strong{font-family:monospace;direction:ltr;overflow-wrap:anywhere}
 .version-line{font-size:11px;color:var(--muted);padding:6px 2px}
 @media(max-width:600px){.app-window-overlay{padding:0;align-items:stretch}.app-window{width:100%;max-height:100vh;height:100vh;border-radius:0}.app-window-body{padding:10px}.profile-card{grid-template-columns:1fr}.header-tools button{padding:8px;font-size:11px}}
+
+/* پنل حضور و غیاب تصویری */
+.attendance-board{background:#fff;border:1px solid #dce3e9;border-radius:22px;overflow:hidden;box-shadow:0 5px 22px #1026380c}
+.attendance-summary{padding:22px 18px 18px;text-align:right;border-bottom:2px solid #273746}
+.attendance-summary h3{font-size:19px;margin:0 0 8px;color:#111827}
+.attendance-counts{display:flex;gap:14px;flex-wrap:wrap;margin-top:18px;font-weight:bold}
+.attendance-counts span{white-space:nowrap}.c-present{color:#159b55}.c-absent{color:#c83232}.c-late{color:#b7791f}.c-excused{color:#2867bd}
+.attendance-head,.attendance-person{display:grid;grid-template-columns:42px minmax(125px,1.25fr) minmax(230px,2fr);align-items:center;gap:8px;padding:12px 14px}
+.attendance-head{background:#e8eef4;color:#536273;font-weight:bold}.attendance-person{min-height:86px;border-top:1px solid #e2e7eb}.attendance-name{font-size:15px;line-height:1.8}.attendance-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;direction:ltr}
+.att-status{width:52px;height:52px;min-width:52px;padding:0;border:3px solid #dce3e8;border-radius:50%;background:#fff;color:#263746;font-size:23px;font-weight:bold;display:flex;align-items:center;justify-content:center}
+.att-status.selected[data-status="present"]{background:#08a64b;color:white;border-color:#08a64b}.att-status.selected[data-status="absent"]{background:#df2929;color:white;border-color:#df2929}.att-status.selected[data-status="late"]{background:#d18b16;color:white;border-color:#d18b16}.att-status.selected[data-status="excused"]{background:#2670cf;color:white;border-color:#2670cf}
+.attendance-footer{padding:18px;border-top:2px solid #273746}.attendance-save{width:100%;border-radius:28px;background:#9410e9;font-size:18px;font-weight:bold;padding:16px}.attendance-filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+@media(max-width:600px){.attendance-head,.attendance-person{grid-template-columns:25px minmax(95px,1fr) minmax(190px,1.7fr);padding:10px 8px;gap:5px}.att-status{width:43px;height:43px;min-width:43px;font-size:19px;border-width:2px}.attendance-actions{gap:5px}.attendance-name{font-size:13px}.attendance-counts{font-size:13px;gap:9px}.attendance-summary{padding:17px 12px}.attendance-filters{grid-template-columns:1fr}.attendance-save{font-size:16px}}
 </style>
 </head>
 <body>
@@ -53,15 +66,16 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
   <h2>ورود به مدرسه‌یار</h2>
   <div class="tabs"><button id="loginTab" class="active">ورود</button><button id="registerTab" class="secondary">ثبت‌نام</button></div>
   <form id="loginForm">
-    <label for="loginEmail">ایمیل</label><input id="loginEmail" type="email" required autocomplete="username">
+    <label for="loginEmail">ایمیل یا شماره همراه</label><input id="loginEmail" type="text" required autocomplete="username" placeholder="ایمیل یا شماره همراه با کد کشور">
     <label for="loginPassword">رمز عبور</label><input id="loginPassword" type="password" required autocomplete="current-password">
     <button type="submit" style="width:100%;margin-top:18px">ورود</button>
   </form>
   <form id="registerForm" class="hidden">
     <label for="regName">نام و نام خانوادگی</label><input id="regName" required maxlength="100">
     <label for="regUsername">نام کاربری</label><input id="regUsername" required maxlength="60">
-    <label for="regEmail">ایمیل</label><input id="regEmail" type="email" required>
-    <label for="regPhone">شماره تلفن</label><input id="regPhone" type="tel">
+    <label for="regEmail">ایمیل یا شماره همراه (یکی کافی است)</label><input id="regEmail" type="text" required placeholder="name@example.com یا +98912...">
+    <div class="field-note">اگر شماره همراه وارد می‌کنید، آن را با کد کشور مانند ‎+98912... وارد کنید.</div>
+    <label for="regPhone">شماره همراه جایگزین (اختیاری)</label><input id="regPhone" type="tel" placeholder="در صورت تمایل شماره تماس را وارد کنید">
     <div id="schoolCodeGroup"><label for="regSchoolCode">کد مدرسه</label><input id="regSchoolCode" maxlength="60" placeholder="مثلاً OMKOLOSOOM-001" autocomplete="off">
     <div class="field-note">دانش‌آموز، دبیر و والد کد مدرسه را از مدیر مدرسه دریافت می‌کنند.</div></div>
     <div id="schoolNameGroup" class="hidden"><label for="regSchoolName">نام مدرسه</label><input id="regSchoolName" maxlength="180" placeholder="نام کامل مدرسه"></div>
@@ -170,7 +184,9 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
   $('loginForm').addEventListener('submit',async e=>{
     e.preventDefault(); if(!client && !connect()) return;
     msg($('authMsg'),'در حال ورود...','hint');
-    const {data,error}=await client.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});
+    const identifier=$('loginEmail').value.trim();
+    const credentials=identifier.includes('@')?{email:identifier,password:$('loginPassword').value}:{phone:identifier.replace(/[\s()-]/g,''),password:$('loginPassword').value};
+    const {data,error}=await client.auth.signInWithPassword(credentials);
     if(error){msg($('authMsg'),'ورود ناموفق: '+error.message);return;}
     await loadSession(data.user);
   });
@@ -178,16 +194,19 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
   $('registerForm').addEventListener('submit',async e=>{
     e.preventDefault(); if(!client && !connect()) return;
     msg($('authMsg'),'در حال ایجاد حساب...','hint');
-    const email=$('regEmail').value.trim(), password=$('regPassword').value;
+    const identifier=$('regEmail').value.trim(), password=$('regPassword').value;
     const role=$('regRole').value, schoolCode=$('regSchoolCode').value.trim();
-    const registration={full_name:$('regName').value.trim(),username:$('regUsername').value.trim(),phone:$('regPhone').value.trim(),requested_role:role,school_code:schoolCode,school_name:$('regSchoolName').value.trim()};
+    const isEmail=identifier.includes('@');
+    const registration={full_name:$('regName').value.trim(),username:$('regUsername').value.trim(),phone:isEmail?$('regPhone').value.trim():identifier,requested_role:role,school_code:schoolCode,school_name:$('regSchoolName').value.trim()};
+    if(!isEmail && !/^\+[1-9]\d{7,14}$/.test(identifier.replace(/[\s()-]/g,''))){msg($('authMsg'),'شماره همراه را با کد کشور وارد کنید؛ مانند +98912...');return;}
     if(role==='admin' && registration.school_name.length<3){msg($('authMsg'),'نام مدرسه را کامل وارد کنید.');return;}
     if(role!=='admin' && !schoolCode){msg($('authMsg'),'کد مدرسه را وارد کنید.');return;}
-    const {data,error}=await client.auth.signUp({email,password,options:{data:registration}});
+    const signupArgs=isEmail?{email:identifier,password,options:{data:registration}}:{phone:identifier.replace(/[\s()-]/g,''),password,options:{data:registration}};
+    const {data,error}=await client.auth.signUp(signupArgs);
     if(error){msg($('authMsg'),'ثبت‌نام ناموفق: '+error.message);return;}
     if(!data.user){msg($('authMsg'),'حساب ایجاد نشد؛ دوباره تلاش کنید.');return;}
     if(!data.session){
-      msg($('authMsg'),'حساب ساخته شد. ایمیل خود را تأیید کنید و سپس با همان ایمیل و رمز وارد شوید؛ درخواست شما پس از ورود ثبت می‌شود.','success');
+      msg($('authMsg'),isEmail?'حساب ساخته شد. ایمیل خود را تأیید کنید و سپس با همان ایمیل و رمز وارد شوید.':'حساب ساخته شد. کد تأیید پیامکی را طبق تنظیمات آریانت تکمیل کنید؛ سپس با شماره همراه و رمز وارد شوید.','success');
       return;
     }
     await loadSession(data.user);
@@ -475,55 +494,48 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     try{
       const isRecorder=profile.role==='teacher'||profile.role==='admin';
       let classes=[], childIds=[];
-      if(isRecorder){
-        if(profile.role==='teacher') classes=await getClassesForCurrent();
-        else {const q=await client.from('school_classes').select('id,class_name,grade_level').order('class_name');if(q.error)throw q.error;classes=q.data||[];}
-      }else if(profile.role==='parent'){
+      if(isRecorder){classes=profile.role==='teacher'?await getClassesForCurrent():await getClassesForCurrent();}
+      else if(profile.role==='parent'){
         const q=await client.from('school_guardians').select('student_id').eq('parent_id',currentUser.id);
         if(q.error)throw q.error;childIds=[...new Set((q.data||[]).map(x=>x.student_id))];
       }
-      const classOptions=classes.map(c=>`<option value="${c.id}">${escapeHtml(c.class_name)} · ${escapeHtml(c.grade_level||'')}</option>`).join('');
-      const form=isRecorder?`<form id="attendanceForm"><div class="grid2"><div><label>کلاس</label><select id="aClass" required><option value="">انتخاب کلاس</option>${classOptions}</select></div><div><label>دانش‌آموز</label><select id="aStudent" required><option value="">ابتدا کلاس را انتخاب کنید</option></select></div><div><label>تاریخ</label><input id="aDate" type="date" value="${new Date().toISOString().slice(0,10)}" required></div><div><label>وضعیت حضور</label><select id="aStatus" required><option value="present">حاضر</option><option value="absent">غایب</option><option value="late">تأخیر</option><option value="excused">غیبت موجه</option></select></div></div><label>توضیحات (اختیاری)</label><input id="aDescription" maxlength="500" placeholder="توضیح کوتاه"><div class="form-actions"><button type="submit">ثبت حضور و غیاب</button></div><div id="attendanceMsg" aria-live="polite"></div></form><hr>`:'';
       const statusNames={present:'حاضر',absent:'غایب',late:'تأخیر',excused:'غیبت موجه'};
-      const listHtml=`<h3>سوابق حضور و غیاب</h3><div id="attendanceList"><p class="hint">در حال دریافت سوابق...</p></div>`;
-      const intro=profile.role==='parent'&&!childIds.length?'<div class="notice">هنوز فرزندی به این حساب ولی متصل نشده است.</div>':'';
-      setViewHtml(view,'حضور و غیاب',intro+form+listHtml);
+      const statusIcons={present:'✓',absent:'✕',late:'⏰',excused:'م'};
+      const todayLocal=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
       if(isRecorder){
-        $('aClass').onchange=async()=>{
-          const sel=$('aStudent');sel.innerHTML='<option value="">در حال دریافت...</option>';
-          try{const students=await getStudentsForClass($('aClass').value);sel.innerHTML=students.length?students.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join(''):'<option value="">دانش‌آموزی در این کلاس نیست</option>';}
-          catch(e){sel.innerHTML='<option value="">خطا در دریافت دانش‌آموزان</option>';msg($('attendanceMsg'),e.message);}
+        const classOptions=classes.map(c=>`<option value="${c.id}">${escapeHtml(c.class_name)} · ${escapeHtml(c.grade_level||'')}</option>`).join('');
+        const board=`<div class="attendance-board"><div class="attendance-summary"><h3 id="attClassTitle">کلاس و تاریخ را انتخاب کنید</h3><div id="attDateLabel" class="hint">فهرست دانش‌آموزان برای ثبت وضعیت</div><div class="attendance-counts"><span class="c-present">حاضر: <b id="cntPresent">0</b></span><span class="c-absent">غایب: <b id="cntAbsent">0</b></span><span class="c-late">تأخیر: <b id="cntLate">0</b></span><span class="c-excused">موجه: <b id="cntExcused">0</b></span></div></div><div class="attendance-head"><span>#</span><span>دانش‌آموز</span><span>وضعیت</span></div><div id="attendanceRoster"><div class="empty">ابتدا کلاس و تاریخ را انتخاب کنید.</div></div><div class="attendance-footer"><button id="saveAttendanceRoster" class="attendance-save" disabled>💾 ذخیره حضور و غیاب</button><div id="attendanceMsg" aria-live="polite"></div></div></div>`;
+        const controls=`<div class="attendance-filters"><div><label>کلاس</label><select id="aClass"><option value="">انتخاب کلاس</option>${classOptions}</select></div><div><label>تاریخ</label><input id="aDate" type="date" value="${todayLocal()}"></div></div>`;
+        setViewHtml(view,'ثبت حضور و غیاب',controls+board+'<h3 style="margin-top:22px">سوابق حضور و غیاب</h3><div id="attendanceList"><p class="hint">برای مشاهده سوابق، کلاس و تاریخ را انتخاب کنید.</p></div>');
+        const state={students:[],existing:{},statuses:{},className:''};
+        function updateCounts(){const counts={present:0,absent:0,late:0,excused:0};Object.values(state.statuses).forEach(v=>{if(counts[v]!==undefined)counts[v]++;});$('cntPresent').textContent=counts.present;$('cntAbsent').textContent=counts.absent;$('cntLate').textContent=counts.late;$('cntExcused').textContent=counts.excused;}
+        function drawRoster(){const box=$('attendanceRoster');if(!state.students.length){box.innerHTML='<div class="empty">دانش‌آموزی در این کلاس ثبت نشده است.</div>';$('saveAttendanceRoster').disabled=true;updateCounts();return;}
+          box.innerHTML=state.students.map((st,i)=>{const current=state.statuses[st.id]||'';return `<div class="attendance-person"><span>${i+1}</span><span class="attendance-name">${escapeHtml(st.name)}</span><div class="attendance-actions">${['excused','late','absent','present'].map(k=>`<button type="button" class="att-status ${current===k?'selected':''}" data-student="${st.id}" data-status="${k}" title="${statusNames[k]}" aria-label="${statusNames[k]}">${statusIcons[k]}</button>`).join('')}</div></div>`;}).join('');
+          box.querySelectorAll('.att-status').forEach(btn=>btn.onclick=()=>{state.statuses[btn.dataset.student]=btn.dataset.status;drawRoster();});$('saveAttendanceRoster').disabled=false;updateCounts();}
+        async function loadClassRoster(){const classId=$('aClass').value,date=$('aDate').value;if(!classId){$('attendanceRoster').innerHTML='<div class="empty">ابتدا کلاس را انتخاب کنید.</div>';return;}msg($('attendanceMsg'),'در حال دریافت فهرست دانش‌آموزان...','hint');
+          try{const cls=classes.find(c=>c.id===classId);state.className=cls?cls.class_name:'';state.students=await getStudentsForClass(classId);state.existing={};state.statuses={};
+            const q=await client.from('school_attendance').select('id,student_id,status,description').eq('class_id',classId).eq('attendance_date',date);if(q.error)throw q.error;
+            (q.data||[]).forEach(r=>{state.existing[r.student_id]=r;state.statuses[r.student_id]=r.status;});
+            $('attClassTitle').textContent=state.className||'حضور و غیاب کلاس';$('attDateLabel').textContent=faDate(date)+' · '+state.students.length+' دانش‌آموز';drawRoster();msg($('attendanceMsg'),'وضعیت‌های قبلی این روز بارگذاری شد.','success');await loadAttendanceList();
+          }catch(e){msg($('attendanceMsg'),'خطا در دریافت فهرست: '+e.message);}}
+        $('aClass').onchange=loadClassRoster;$('aDate').onchange=loadClassRoster;
+        $('saveAttendanceRoster').onclick=async()=>{const classId=$('aClass').value,date=$('aDate').value;if(!classId||!state.students.length)return;const missing=state.students.filter(st=>!state.statuses[st.id]);if(missing.length){msg($('attendanceMsg'),`برای ${missing.length} دانش‌آموز هنوز وضعیت تعیین نشده است.`);return;}
+          const btn=$('saveAttendanceRoster');btn.disabled=true;btn.textContent='در حال ذخیره...';let failures=[];
+          for(const st of state.students){const old=state.existing[st.id];const row={class_id:classId,student_id:st.id,teacher_id:currentUser.id,attendance_date:date,status:state.statuses[st.id],description:null};
+            const result=old?await client.from('school_attendance').update({status:row.status,teacher_id:row.teacher_id}).eq('id',old.id):await client.from('school_attendance').insert(row);
+            if(result.error)failures.push(st.name+': '+result.error.message);
+          }
+          btn.disabled=false;btn.textContent='💾 ذخیره حضور و غیاب';if(failures.length){msg($('attendanceMsg'),'برخی موارد ذخیره نشدند: '+failures.slice(0,3).join(' | '));}else{msg($('attendanceMsg'),'حضور و غیاب همه دانش‌آموزان با موفقیت ذخیره شد.','success');await loadClassRoster();}
         };
-        $('attendanceForm').onsubmit=async e=>{
-          e.preventDefault();const row={class_id:$('aClass').value,student_id:$('aStudent').value,teacher_id:currentUser.id,attendance_date:$('aDate').value,status:$('aStatus').value,description:$('aDescription').value.trim()||null};
-          const {error}=await client.from('school_attendance').insert(row);
-          if(error){msg($('attendanceMsg'),'ثبت حضور و غیاب ناموفق بود: '+error.message);return;}
-          msg($('attendanceMsg'),'حضور و غیاب با موفقیت ذخیره شد.','success');$('aDescription').value='';await loadAttendanceList();
-        };
-      }
-      async function loadAttendanceList(){
-        const box=$('attendanceList');if(!box)return;box.innerHTML='<p class="hint">در حال دریافت سوابق...</p>';
-        let query=client.from('school_attendance').select('id,class_id,student_id,teacher_id,attendance_date,status,description').order('attendance_date',{ascending:false}).limit(200);
-        if(profile.role==='teacher')query=query.eq('teacher_id',currentUser.id);
-        if(profile.role==='student')query=query.eq('student_id',currentUser.id);
-        if(profile.role==='parent'){
-          if(!childIds.length){box.innerHTML='<div class="empty">برای این حساب سابقه‌ای ثبت نشده است.</div>';return;}
-          query=query.in('student_id',childIds);
+        async function loadAttendanceList(){const box=$('attendanceList');if(!box)return;const classId=$('aClass').value,date=$('aDate').value;if(!classId){box.innerHTML='<p class="hint">کلاس و تاریخ را انتخاب کنید.</p>';return;}
+          const q=await client.from('school_attendance').select('id,student_id,status').eq('class_id',classId).eq('attendance_date',date);if(q.error){box.innerHTML=`<p class="error">${escapeHtml(q.error.message)}</p>`;return;}if(!q.data||!q.data.length){box.innerHTML='<div class="empty">برای این تاریخ سابقه‌ای ثبت نشده است.</div>';return;}
+          const names={};state.students.forEach(st=>names[st.id]=st.name);box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>وضعیت ثبت‌شده</th></tr></thead><tbody>${q.data.map(r=>`<tr><td>${escapeHtml(names[r.student_id]||'دانش‌آموز')}</td><td>${statusNames[r.status]||r.status}</td></tr>`).join('')}</tbody></table></div>`;
         }
-        const {data:rows,error}=await query;
-        if(error){box.innerHTML=`<p class="error">دریافت سوابق ناموفق بود: ${escapeHtml(error.message)}</p>`;return;}
-        if(!rows||!rows.length){box.innerHTML='<div class="empty">هنوز سابقه حضور و غیابی برای نمایش وجود ندارد.</div>';return;}
-        const studentIds=[...new Set(rows.map(r=>r.student_id))],classIds=[...new Set(rows.map(r=>r.class_id))];
-        let studentNames={},classNames={};
-        const [peopleResult,classResult]=await Promise.all([
-          client.from('user_profiles').select('user_id,full_name,username').in('user_id',studentIds),
-          client.from('school_classes').select('id,class_name').in('id',classIds)
-        ]);
-        (peopleResult.data||[]).forEach(p=>studentNames[p.user_id]=p.full_name||p.username||'');
-        (classResult.data||[]).forEach(c=>classNames[c.id]=c.class_name);
-        box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دانش‌آموز</th><th>کلاس</th><th>وضعیت</th><th>توضیحات</th>${profile.role==='teacher'?'<th>اصلاح وضعیت</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td>${faDate(r.attendance_date)}</td><td>${escapeHtml(studentNames[r.student_id]||'—')}</td><td>${escapeHtml(classNames[r.class_id]||'—')}</td><td><span class="badge">${statusNames[r.status]||escapeHtml(r.status)}</span></td><td>${escapeHtml(r.description||'—')}</td>${profile.role==='teacher'?`<td><div class="row-actions"><select class="attendance-status" data-id="${r.id}">${Object.entries(statusNames).map(([v,n])=>`<option value="${v}" ${r.status===v?'selected':''}>${n}</option>`).join('')}</select><button class="attendance-update" data-id="${r.id}">ذخیره</button></div></td>`:''}</tr>`).join('')}</tbody></table></div>`;
-        box.querySelectorAll('.attendance-update').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.id,select=box.querySelector(`.attendance-status[data-id="${id}"]`);btn.disabled=true;const {error}=await client.from('school_attendance').update({status:select.value}).eq('id',id);btn.disabled=false;if(error){alert('اصلاح حضور و غیاب ناموفق بود: '+error.message);return;}await loadAttendanceList();});
+        return;
       }
+      const intro=profile.role==='parent'&&!childIds.length?'<div class="notice">هنوز فرزندی به این حساب ولی متصل نشده است.</div>':'';
+      setViewHtml(view,'سوابق حضور و غیاب',intro+'<div id="attendanceList"><p class="hint">در حال دریافت سوابق...</p></div>');
+      async function loadAttendanceList(){const box=$('attendanceList');let query=client.from('school_attendance').select('id,class_id,student_id,teacher_id,attendance_date,status,description').order('attendance_date',{ascending:false}).limit(200);if(profile.role==='student')query=query.eq('student_id',currentUser.id);if(profile.role==='parent'){if(!childIds.length){box.innerHTML='<div class="empty">برای این حساب سابقه‌ای ثبت نشده است.</div>';return;}query=query.in('student_id',childIds);}const {data:rows,error}=await query;if(error){box.innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`;return;}if(!rows||!rows.length){box.innerHTML='<div class="empty">هنوز سابقه‌ای ثبت نشده است.</div>';return;}const ids=[...new Set(rows.map(r=>r.student_id))],classIds=[...new Set(rows.map(r=>r.class_id))];const [pr,cr]=await Promise.all([client.from('user_profiles').select('user_id,full_name,username').in('user_id',ids),client.from('school_classes').select('id,class_name').in('id',classIds)]);const nm={},cm={};(pr.data||[]).forEach(x=>nm[x.user_id]=x.full_name||x.username);(cr.data||[]).forEach(x=>cm[x.id]=x.class_name);box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دانش‌آموز</th><th>کلاس</th><th>وضعیت</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${faDate(r.attendance_date)}</td><td>${escapeHtml(nm[r.student_id]||'—')}</td><td>${escapeHtml(cm[r.class_id]||'—')}</td><td>${statusNames[r.status]||r.status}</td></tr>`).join('')}</tbody></table></div>`;}
       await loadAttendanceList();
     }catch(e){showDbError(view,'حضور و غیاب',e);}
   }
