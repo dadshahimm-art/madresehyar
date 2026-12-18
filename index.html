@@ -7,7 +7,7 @@
 <title>مدرسه‌یار | سامانه مدیریت مدرسه</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--navy:#173b57;--blue:#246b91;--teal:#159b91;--bg:#f3f6f9;--card:#fff;--text:#203040;--muted:#718096;--line:#e4eaf0;--red:#c0392b;--gold:#b7791f}
+:root{--navy:#173b57;--blue:#246b91;--teal:#159b91;--bg:#f3f6f9;--card:#fff;--text:#203040;--muted:#718096;--line:#e4eaf0;--red:#c0392b;--gold:#c69224}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;font-size:14px}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:11px 15px;background:var(--blue);color:white}button.secondary{background:#e8f0f5;color:var(--navy)}button.danger{background:#b93838}button:disabled{opacity:.55;cursor:not--allowed}.hidden{display:none!important}
 header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header h1{font-size:20px;margin:0}header small{opacity:.8}.wrap{max-width:1180px;margin:22px auto;padding:0 14px}.auth-card,.panel,.stat,.module{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 18px #173b570a}.auth-card{max-width:480px;margin:35px auto;padding:24px}.auth-card h2{margin-top:0}.tabs{display:flex;gap:8px;margin-bottom:18px}.tabs button{flex:1}.tabs .active{background:var(--navy)}label{display:block;font-weight:bold;margin:13px 0 6px}input,select,textarea{width:100%;border:1px solid #ccd7e0;border-radius:9px;padding:11px;background:#fff;color:var(--text)}.hint{color:var(--muted);font-size:12px;line-height:1.8}.error{color:var(--red);margin-top:12px;line-height:1.8}.success{color:#16805d;margin-top:12px;line-height:1.8}.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.layout{display:grid;grid-template-columns:235px 1fr;gap:18px}.sidebar{padding:14px;height:max-content;position:sticky;top:12px}.sidebar button{width:100%;text-align:right;margin:4px 0;background:transparent;color:var(--text)}.sidebar button.active,.sidebar button:hover{background:#eaf2f7;color:var(--navy)}.content{min-width:0}.welcome{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}.welcome h2{margin:0 0 6px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stat{padding:16px}.stat b{display:block;font-size:22px;color:var(--navy);margin-top:8px}.panel{padding:18px;margin-bottom:16px}.panel h3{margin:0 0 14px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.module-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.module{padding:16px}.module h4{margin:0 0 8px}.badge{display:inline-block;padding:4px 9px;border-radius:20px;background:#edf2f7;color:#455a6b;font-size:12px}.badge.pending{background:#fff3d7;color:#946200}.badge.active{background:#dff5eb;color:#13734f}table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:11px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}th{background:#f7f9fb;color:#526477} .table-wrap{overflow:auto} .empty{padding:24px;text-align:center;color:var(--muted)}.row-actions{display:flex;gap:6px;flex-wrap:wrap}.row-actions button{padding:7px 10px;font-size:12px}.notice{padding:12px;border-radius:10px;background:#fff8e7;color:#76551a;line-height:1.9;margin:12px 0}.footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}.mobile-menu{display:none}.form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.field-note{font-size:12px;color:var(--muted);margin-top:5px}.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 @media(max-width:800px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;overflow:auto;gap:6px}.sidebar button{white-space:nowrap;width:auto}.stats{grid-template-columns:repeat(2,1fr)}.module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -41,12 +41,35 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
 .att-status.selected[data-status="present"]{background:#08a64b;color:white;border-color:#08a64b}.att-status.selected[data-status="absent"]{background:#df2929;color:white;border-color:#df2929}.att-status.selected[data-status="late"]{background:#d18b16;color:white;border-color:#d18b16}.att-status.selected[data-status="excused"]{background:#2670cf;color:white;border-color:#2670cf}
 .attendance-footer{padding:18px;border-top:2px solid #273746}.attendance-save{width:100%;border-radius:28px;background:#9410e9;font-size:18px;font-weight:bold;padding:16px}.attendance-filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 @media(max-width:600px){.attendance-head,.attendance-person{grid-template-columns:25px minmax(95px,1fr) minmax(190px,1.7fr);padding:10px 8px;gap:5px}.att-status{width:43px;height:43px;min-width:43px;font-size:19px;border-width:2px}.attendance-actions{gap:5px}.attendance-name{font-size:13px}.attendance-counts{font-size:13px;gap:9px}.attendance-summary{padding:17px 12px}.attendance-filters{grid-template-columns:1fr}.attendance-save{font-size:16px}}
+
+/* ظاهر تازه مدرسه‌یار: کاشی‌های داشبورد و منوی کشویی */
+:root{--navy:#123653;--blue:#17628a;--teal:#13a69a;--gold:#d5a12b;--bg:#eef2f8}
+body{background:linear-gradient(145deg,#f1f4fa,#e9eff7)}
+header{background:#fff;color:var(--navy);border-bottom:1px solid #e4eaf1;box-shadow:0 3px 16px #173b570c;min-height:70px}
+header small{color:#82909e;opacity:1}
+.header-tools #menuToggle{display:inline-flex;align-items:center;gap:6px;background:#edf3f8;color:var(--navy);font-size:14px}
+#appSection .welcome{display:none}
+.drawer-shade{position:fixed;inset:0;background:#101d2b80;z-index:1100;display:none;backdrop-filter:blur(3px)}
+.drawer-shade.open{display:block}
+#nav.sidebar{position:fixed;z-index:1101;top:0;right:0;bottom:0;width:min(390px,88vw);height:100dvh;overflow:auto;border-radius:0 0 0 24px;margin:0;padding:0;background:#fff;box-shadow:-16px 0 45px #10263826;transform:translateX(110%);transition:transform .25s ease;display:flex;flex-direction:column;gap:0}
+#nav.sidebar.open{transform:translateX(0)}
+.drawer-brand{display:flex;align-items:center;gap:12px;padding:24px 20px 18px;border-bottom:1px solid #edf0f4;color:var(--navy)}
+.drawer-brand b{display:block;font-size:19px}.drawer-brand small{display:block;color:#8a96a3;margin-top:5px}.brand-mark{width:54px;height:54px;border-radius:17px;background:linear-gradient(145deg,#edf4fa,#e4f6f3);display:grid;place-items:center;color:var(--teal);font-size:31px;border:1px solid #dfe9ef}.drawer-close{margin-right:auto;background:transparent;color:#273746;font-size:28px;padding:4px 10px}
+.drawer-search{padding:16px 18px}.drawer-search input{border-radius:14px;background:#f2f5f9;border-color:#e1e7ed;padding:14px}
+#navItems{padding:0 14px 18px;overflow:auto;flex:1}#navItems button{width:100%;text-align:right;margin:4px 0;padding:15px 14px;border-radius:14px;background:transparent;color:#526273;font-size:15px}
+#navItems button:before{content:'◇';display:inline-grid;place-items:center;width:34px;height:34px;margin-left:12px;border-radius:10px;background:#edf2f7;color:var(--blue);font-size:20px;vertical-align:middle}
+#navItems button.active,#navItems button:hover{background:#edf4fb;color:var(--navy);box-shadow:inset -4px 0 var(--gold)}
+.drawer-user{margin:12px 16px 18px;padding:13px;border-radius:16px;background:#edf2f7;display:flex;align-items:center;gap:12px}.user-avatar{width:46px;height:46px;border-radius:14px;background:#fff;color:var(--navy);display:grid;place-items:center;font-size:20px;font-weight:bold}.drawer-user b,.drawer-user small{display:block}.drawer-user small{color:#7e8b98;margin-top:4px}
+.dashboard-hero{padding:20px 22px;border-radius:22px;background:linear-gradient(115deg,#fff9e9,#fff);border:1px solid #f0dfb0;border-right:6px solid var(--gold);margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:14px}.dashboard-hero h3{margin:0 0 7px;color:#263746;font-size:18px}.dashboard-hero p{margin:0;color:#87919b}.hero-icon{width:58px;height:58px;border-radius:17px;background:#fff;color:#a87413;display:grid;place-items:center;font-size:28px;box-shadow:0 5px 18px #a8741314}
+.dashboard-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.dashboard-tile{min-height:150px;background:#fff;border:1px solid #dfe6ed;border-radius:22px;padding:20px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;color:#596674;text-align:center;box-shadow:0 4px 16px #153b5708;transition:transform .15s,border-color .15s}.dashboard-tile:active{transform:scale(.98)}.tile-icon{width:66px;height:66px;border-radius:18px;background:#eaf0f5;color:#17496b;display:grid;place-items:center;font-size:29px}.dashboard-tile b{font-size:15px;line-height:1.7}.dashboard-tile:hover{border-color:#9eb8ca;background:#fcfdff}.student-code-card{margin-top:18px;padding:17px;border-radius:18px;background:linear-gradient(120deg,#123653,#176b79);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.student-code-card small{display:block;color:#c7e4e5;margin-bottom:6px}.student-code-card strong{font-family:monospace;direction:ltr;font-size:17px;letter-spacing:1px}.student-code-card button{background:#ffffff20;color:#fff;border:1px solid #ffffff55}
+@media(max-width:600px){.wrap{margin:12px auto}.dashboard-tiles{gap:11px}.dashboard-tile{min-height:132px;padding:15px 8px;border-radius:19px}.tile-icon{width:58px;height:58px;font-size:26px}.dashboard-tile b{font-size:14px}.dashboard-hero{padding:16px;border-radius:18px}.header-tools #menuToggle{padding:8px 10px}}
+
 </style>
 </head>
 <body>
 <header>
   <div><h1>مدرسه‌یار</h1><small>سامانه هوشمند مدیریت مدرسه</small></div>
-  <div class="top-actions"><span id="headerUser"></span><div class="header-tools"><button id="profileBtn" class="secondary hidden">پروفایل من</button><button id="installBtn" class="secondary hidden">نصب اپ</button><button id="updateBtn" class="secondary hidden">بررسی بروزرسانی</button><button id="logoutBtn" class="secondary hidden">خروج</button></div></div>
+  <div class="top-actions"><span id="headerUser"></span><div class="header-tools"><button id="menuToggle" class="secondary hidden" aria-label="باز کردن منو">☰ منو</button><button id="profileBtn" class="secondary hidden">پروفایل من</button><button id="installBtn" class="secondary hidden">نصب اپ</button><button id="updateBtn" class="secondary hidden">بررسی بروزرسانی</button><button id="logoutBtn" class="secondary hidden">خروج</button></div></div>
 </header>
 
 <main class="wrap">
@@ -96,7 +119,7 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
 <section id="appSection" class="hidden">
   <div class="welcome"><div><h2 id="welcomeTitle">داشبورد</h2><div class="hint" id="welcomeSub"></div></div><span id="roleBadge" class="badge"></span></div>
   <div class="layout">
-    <nav class="sidebar panel" id="nav"></nav>
+    <div id="drawerShade" class="drawer-shade"></div><nav class="sidebar panel" id="nav"><div class="drawer-brand"><div class="brand-mark">⌂</div><div><b id="drawerRole">پنل کاربری</b><small>سامانه هوشمند مدرسه‌یار</small></div><button type="button" id="drawerClose" class="drawer-close">×</button></div><div class="drawer-search"><input id="navSearch" placeholder="جستجوی بخش‌ها..." aria-label="جستجوی بخش‌ها"></div><div id="navItems"></div><div class="drawer-user"><div class="user-avatar">م</div><div><b id="drawerUserName">کاربر</b><small id="drawerUserRole"></small></div></div></nav>
     <div class="content">
       <div id="dashboardView"></div>
     </div>
@@ -114,7 +137,7 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.3.0';
   const $ = id => document.getElementById(id);
   let client = null, currentUser = null, profile = null, activeView = 'home';
   const roleNames = {super_admin:'مدیر کل سامانه',admin:'مدیر مدرسه',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'};
@@ -287,12 +310,12 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     if(roleResult.data) profile={...profile,role:roleResult.data};
     show($('authSection'),false);show($('setupNotice'),false);
     if(profile.status!=='active' && profile.role!=='super_admin'){
-      show($('pendingSection'),true);show($('appSection'),false);show($('logoutBtn'),true);show($('profileBtn'),false);show($('updateBtn'),false);$('headerUser').textContent=profile.full_name||user.email;
+      show($('pendingSection'),true);show($('appSection'),false);show($('logoutBtn'),true);show($('menuToggle'),false);show($('profileBtn'),false);show($('updateBtn'),false);$('headerUser').textContent=profile.full_name||user.email;
       $('pendingSection').querySelector('h2').textContent=profile.role==='admin'?'درخواست تأسیس مدرسه ثبت شده است':'درخواست شما ثبت شده است';
       $('pendingSection').querySelector('p').textContent=profile.role==='admin'?'درخواست مدرسه شما در انتظار بررسی مدیرکل سامانه است. پس از تأیید، کد مدرسه صادر و پنل مدیریت فعال می‌شود.':'حساب شما در انتظار بررسی و تأیید مدیر مدرسه است. پس از تأیید، خارج شوید و دوباره وارد شوید.';
       return;
     }
-    show($('pendingSection'),false);show($('appSection'),true);show($('logoutBtn'),true);show($('profileBtn'),true);show($('installBtn'),true);show($('updateBtn'),true);
+    show($('pendingSection'),false);show($('appSection'),true);show($('logoutBtn'),true);show($('menuToggle'),true);show($('profileBtn'),true);show($('installBtn'),true);show($('updateBtn'),true);
     $('headerUser').textContent=profile.full_name||user.email;
     $('welcomeTitle').textContent='سلام '+(profile.full_name||'کاربر مدرسه‌یار');
     $('welcomeSub').textContent=profile.role==='super_admin'?'مدیریت مرکزی مدارس و کاربران سامانه':'به سامانه مدیریت مدرسه خوش آمدید.';
@@ -320,10 +343,18 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
   }
   $('windowCloseBtn').onclick=closeAppWindow;
   $('appWindowOverlay').addEventListener('click',e=>{if(e.target===$('appWindowOverlay'))closeAppWindow();});
+  function openDrawer(){ $('nav').classList.add('open');$('drawerShade').classList.add('open'); }
+  function closeDrawer(){ $('nav').classList.remove('open');$('drawerShade').classList.remove('open'); }
+  $('menuToggle').onclick=openDrawer;$('drawerClose').onclick=closeDrawer;$('drawerShade').onclick=closeDrawer;
+  $('navSearch').addEventListener('input',()=>{const q=$('navSearch').value.trim().toLowerCase();$('navItems').querySelectorAll('button').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'':'none');});
   function renderApp(){
     const items=menus[profile.role]||menus.student;
-    $('nav').innerHTML=items.map(([id,label])=>`<button data-view="${id}" class="${activeView===id?'active':''}">${label}</button>`).join('');
-    $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{activeView=b.dataset.view;renderApp();});
+    $('drawerRole').textContent='پنل '+(roleNames[profile.role]||'کاربری');
+    $('drawerUserName').textContent=profile.full_name||currentUser?.email||'کاربر';
+    $('drawerUserRole').textContent=roleNames[profile.role]||profile.role;
+    const navItems=$('navItems');
+    navItems.innerHTML=items.map(([id,label])=>`<button data-view="${id}" class="${activeView===id?'active':''}">${label}</button>`).join('');
+    navItems.querySelectorAll('button').forEach(b=>b.onclick=()=>{activeView=b.dataset.view;closeDrawer();renderApp();});
     if(activeView==='home'){
       $('appWindowOverlay').classList.remove('open');$('appWindowOverlay').setAttribute('aria-hidden','true');
       const content=document.querySelector('#appSection .content');if(content)content.appendChild($('dashboardView'));
@@ -353,8 +384,23 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     if(profile.role==='teacher') cards=[['کلاس‌های من','فهرست کلاس‌های تخصیص‌یافته'],['ثبت نمره','ثبت و مشاهده عملکرد آموزشی دانش‌آموزان'],['تکالیف','تعریف تکلیف و آزمون']];
     if(profile.role==='student') cards=[['کارنامه','مشاهده نمرات و وضعیت تحصیلی'],['برنامه آموزشی','مشاهده برنامه هفتگی'],['حضور و غیاب','سوابق حضور، غیبت و تأخیر']];
     if(profile.role==='parent') cards=[['وضعیت فرزند','مشاهده عملکرد تحصیلی فرزندان'],['کارنامه','نمرات و گزارش آموزشی'],['اطلاع‌رسانی','پیام‌ها و هشدارهای مدرسه']];
-    view.innerHTML=`<div class="panel"><h3>${title}</h3><p class="hint">این بخش هنوز به جداول مربوطه متصل نشده است.</p>${activeView==='home'?statCards([['نقش',roleNames[profile.role]||profile.role],['وضعیت حساب','فعال'],['نام کاربری',escapeHtml(profile.username||'—')],['سامانه','متصل']]):''}</div>${profile.role==='admin' && activeView==='home'?'<div class="panel" id="adminSchoolInfo"><h3>اطلاعات مدرسه من</h3><p class="hint">در حال دریافت نام و کد اختصاصی مدرسه...</p></div>':''}${moduleCards(cards)}<div class="notice">بخش‌های نمرات و برنامه هفتگی به پایگاه داده متصل شده‌اند. حضور و غیاب، تکالیف، پیام‌رسان و گزارش‌ها هنوز نیازمند پیاده‌سازی هستند.</div>`;
-    if(profile.role==='admin' && activeView==='home') loadAdminSchoolInfo();
+    if(activeView==='home'){
+      const tileSets={
+        teacher:[['کاربرگ','▤','homework'],['ثبت نمرات','▣','grades'],['حضور و غیاب','☑','attendance'],['آزمون و فرم','▧','homework'],['تشویق و تنبیه','★','messages'],['تکالیف','☷','homework'],['طراحی سؤال با هوش مصنوعی','✦','homework'],['کلاس تابستانه','☼','timetable'],['پیام‌های اولیا','✉','messages'],['دستیار هوشمند','♙','messages'],['کلاس آنلاین','▣','timetable']],
+        admin:[['مدیریت کاربران','▤','users'],['درخواست‌های ثبت‌نام','✓','approvals'],['ثبت نمرات','▣','grades'],['حضور و غیاب','☑','attendance'],['برنامه هفتگی','▦','timetable'],['تکالیف و آزمون‌ها','☷','homework'],['پیام‌رسان','✉','messages'],['گزارش‌ها','▥','reports']],
+        super_admin:[['مدیریت مدارس','▦','schools'],['درخواست‌های ثبت‌نام','✓','approvals'],['کاربران سامانه','♙','users'],['مدیریت مالی و اشتراک‌ها','＄','finance']],
+        student:[['نمرات و کارنامه','▣','grades'],['حضور و غیاب','☑','attendance'],['برنامه هفتگی','▦','timetable'],['تکالیف و آزمون‌ها','☷','homework'],['پیام‌ها','✉','messages']],
+        parent:[['فرزندان من','♙','children'],['نمرات و کارنامه','▣','grades'],['حضور و غیاب','☑','attendance'],['برنامه هفتگی','▦','timetable'],['پیام‌رسان','✉','messages']]
+      };
+      const tiles=tileSets[profile.role]||tileSets.student;
+      const code=(currentUser?.id||profile.user_id||'').toUpperCase();
+      view.innerHTML=`<div class="dashboard-hero"><div><h3>${profile.role==='teacher'?'طراحی سؤال با هوش مصنوعی':`خوش آمدید، ${escapeHtml(profile.full_name||'کاربر مدرسه‌یار')}`}</h3><p>${profile.role==='teacher'?'تولید سؤال استاندارد از متن درس':'به پنل اختصاصی مدرسه‌یار خوش آمدید'}</p></div><div class="hero-icon">✦</div></div><div class="dashboard-tiles">${tiles.map(([label,icon,id])=>`<button type="button" class="dashboard-tile" data-tile="${id}"><span class="tile-icon">${icon}</span><b>${label}</b></button>`).join('')}</div>${profile.role==='student'?`<div class="student-code-card"><div><small>کد کاربری یکتای دانش‌آموز</small><strong>${escapeHtml(code)}</strong></div><button type="button" id="copyStudentCode">کپی کد</button></div>`:''}${profile.role==='admin'?'<div class="panel" id="adminSchoolInfo" style="margin-top:18px"><h3>اطلاعات مدرسه من</h3><p class="hint">در حال دریافت نام و کد اختصاصی مدرسه...</p></div>':''}`;
+      view.querySelectorAll('[data-tile]').forEach(b=>b.onclick=()=>{activeView=b.dataset.tile;renderApp();});
+      if(profile.role==='student')$('copyStudentCode').onclick=()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(code).then(()=>alert('کد کاربری کپی شد.')).catch(()=>prompt('کد کاربری:',code));else prompt('کد کاربری:',code);};
+      if(profile.role==='admin')loadAdminSchoolInfo();
+      return;
+    }
+    view.innerHTML=`<div class="panel"><h3>${title}</h3><p class="hint">برای مشاهده امکانات این بخش از گزینه‌های پنل استفاده کنید.</p></div>${moduleCards(cards)}`;
   }
 
   function renderProfile(view){
@@ -625,7 +671,7 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     });
   }
 
-  $('logoutBtn').onclick=async()=>{if(client) await client.auth.signOut();currentUser=null;profile=null;activeView='home';show($('appSection'),false);show($('pendingSection'),false);show($('authSection'),true);show($('logoutBtn'),false);show($('profileBtn'),false);show($('updateBtn'),false);show($('installBtn'),false);$('appWindowOverlay').classList.remove('open');$('headerUser').textContent='';$('authMsg').textContent='';};
+  $('logoutBtn').onclick=async()=>{if(client) await client.auth.signOut();currentUser=null;profile=null;activeView='home';closeDrawer();show($('appSection'),false);show($('pendingSection'),false);show($('authSection'),true);show($('logoutBtn'),false);show($('menuToggle'),false);show($('profileBtn'),false);show($('updateBtn'),false);show($('installBtn'),false);$('appWindowOverlay').classList.remove('open');$('headerUser').textContent='';$('authMsg').textContent='';};
   if(client){
     client.auth.getSession().then(({data})=>{if(data.session)loadSession(data.session.user);});
     client.auth.onAuthStateChange((_event,session)=>{if(session && !profile) setTimeout(()=>loadSession(session.user),0);});
