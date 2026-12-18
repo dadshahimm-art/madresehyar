@@ -108,13 +108,13 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     <div id="windowBody" class="app-window-body"></div>
   </section>
 </div>
-<div class="footer">مدرسه‌یار · نسخه <span id="footerVersion">1.1.0</span> · سامانه متصل به آریانت</div>
+<div class="footer">مدرسه‌یار · نسخه <span id="footerVersion">1.2.0</span> · سامانه متصل به آریانت</div>
 </main>
 
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const $ = id => document.getElementById(id);
   let client = null, currentUser = null, profile = null, activeView = 'home';
   const roleNames = {super_admin:'مدیر کل سامانه',admin:'مدیر مدرسه',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'};
@@ -302,7 +302,7 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
   }
 
   const menus={
-    super_admin:[['home','نمای کلی'],['schools','مدیریت مدارس'],['approvals','درخواست‌های ثبت‌نام'],['users','کاربران سامانه']],
+    super_admin:[['home','نمای کلی'],['schools','مدیریت مدارس'],['approvals','درخواست‌های ثبت‌نام'],['users','کاربران سامانه'],['finance','مدیریت مالی و اشتراک‌ها']],
     admin:[['home','نمای کلی'],['approvals','درخواست‌های ثبت‌نام'],['users','مدیریت کاربران'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['reports','گزارش‌ها'],['settings','تنظیمات']],
     teacher:[['home','نمای کلی'],['classes','کلاس‌های من'],['grades','ثبت نمره'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان']],
     student:[['home','نمای کلی'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان']],
@@ -338,13 +338,14 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     const view=$('dashboardView');
     if(activeView==='profile'){renderProfile(view);return;}
     if(activeView==='schools' && profile.role==='super_admin'){renderSchools(view);return;}
+    if(activeView==='finance' && profile.role==='super_admin'){renderFinance(view);return;}
     if(activeView==='approvals' && ['admin','super_admin'].includes(profile.role)){renderApprovals(view);return;}
     if(activeView==='users' && ['admin','super_admin'].includes(profile.role)){renderUsers(view);return;}
     if(activeView==='grades'){renderGrades(view);return;}
     if(activeView==='timetable'){renderTimetable(view);return;}
     if(activeView==='attendance'){renderAttendance(view);return;}
     if(activeView==='classes' && profile.role==='teacher'){renderTeacherClasses(view);return;}
-    const labels={home:'نمای کلی',schools:'مدیریت مدارس',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',homework:'تکالیف و آزمون‌ها',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
+    const labels={home:'نمای کلی',schools:'مدیریت مدارس',finance:'مدیریت مالی و اشتراک‌ها',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',homework:'تکالیف و آزمون‌ها',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
     const title=(menus[profile.role]||menus.student).find(x=>x[0]===activeView)?.[1]||labels[activeView]||'بخش سامانه';
     let cards=[];
     if(profile.role==='super_admin') cards=[['مدیریت مدارس','ایجاد و مشاهده مدارس ثبت‌شده در سامانه'],['امنیت و دسترسی','تشخیص سطح دسترسی مدیر کل از پایگاه داده']];
@@ -583,6 +584,32 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     const {data,error}=await client.from('user_profiles').select('user_id,username,full_name,email,role,status,school_id').order('created_at',{ascending:false}).limit(200);
     if(error){view.innerHTML=`<div class="panel"><h3>مدیریت کاربران</h3><p class="error">${escapeHtml(error.message)}</p></div>`;return;}
     view.innerHTML=`<div class="panel"><h3>کاربران سامانه</h3><div class="table-wrap"><table><thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>وضعیت</th></tr></thead><tbody>${(data||[]).map(r=>`<tr><td>${escapeHtml(r.full_name||r.username)}</td><td>${escapeHtml(r.email)}</td><td>${escapeHtml(roleNames[r.role]||r.role)}</td><td><span class="badge ${r.status==='active'?'active':'pending'}">${escapeHtml(r.status)}</span></td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+
+
+  async function renderFinance(view){
+    const roles=[['teacher','دبیر'],['student','دانش‌آموز'],['parent','ولی دانش‌آموز']];
+    view.innerHTML='<div class="panel"><h3>مدیریت مالی و اشتراک‌ها</h3><p class="hint">در حال دریافت تعرفه‌ها و تاریخچه...</p></div>';
+    const [plansResult,historyResult]=await Promise.all([
+      client.from('platform_subscription_plans').select('role,monthly_price_toman,trial_days,effective_from,updated_at').order('role'),
+      client.from('platform_subscription_plan_history').select('*').order('changed_at',{ascending:false}).limit(100)
+    ]);
+    if(plansResult.error){view.innerHTML=`<div class="panel"><h3>مدیریت مالی و اشتراک‌ها</h3><p class="error">دریافت تعرفه‌ها ناموفق بود: ${escapeHtml(plansResult.error.message)}</p><p class="hint">دسترسی مدیرکل و سیاست‌های RLS جدول را بررسی کنید.</p></div>`;return;}
+    const plans={};(plansResult.data||[]).forEach(x=>plans[x.role]=x);
+    const money=n=>Number(n||0).toLocaleString('fa-IR')+' تومان';
+    const planRows=roles.map(([role,label])=>{const p=plans[role]||{};return `<tr data-role="${role}"><td><b>${label}</b></td><td><input class="finance-price" type="number" min="0" step="1000" value="${Number(p.monthly_price_toman??({'teacher':30000,'student':20000,'parent':15000}[role]))}" aria-label="تعرفه ماهانه ${label}"></td><td><input class="finance-trial" type="number" min="0" max="30" step="1" value="${Number(p.trial_days??7)}" aria-label="روز آزمایشی ${label}"></td><td>${p.updated_at?new Date(p.updated_at).toLocaleDateString('fa-IR'):'—'}</td><td><button class="save-plan">ذخیره تعرفه</button></td></tr>`;}).join('');
+    const history=historyResult.error?`<p class="error">دریافت تاریخچه ناموفق بود: ${escapeHtml(historyResult.error.message)}</p>`:((historyResult.data||[]).length?`<div class="table-wrap"><table><thead><tr><th>نقش</th><th>قیمت قبلی</th><th>قیمت جدید</th><th>آزمایشی قبلی/جدید</th><th>زمان تغییر</th><th>تغییردهنده</th></tr></thead><tbody>${historyResult.data.map(h=>`<tr><td>${escapeHtml(roleNames[h.role]||h.role||'—')}</td><td>${money(h.old_monthly_price_toman)}</td><td>${money(h.new_monthly_price_toman)}</td><td>${escapeHtml(h.old_trial_days??'—')} / ${escapeHtml(h.new_trial_days??'—')}</td><td>${h.changed_at?new Date(h.changed_at).toLocaleString('fa-IR'):'—'}</td><td>${escapeHtml(h.changed_by||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">هنوز تغییری در تعرفه‌ها ثبت نشده است. تغییرات بعدی به‌صورت خودکار در این بخش نمایش داده می‌شوند.</div>');
+    view.innerHTML=`<div class="panel"><div class="section-title"><h3>تعرفه اشتراک ماهانه</h3><span class="badge active">ویژه مدیرکل</span></div><p class="hint">تعرفه‌ها از پایگاه داده خوانده می‌شوند و با ذخیره، تغییرات در تاریخچه ثبت می‌شود. دوره آزمایشی هر نقش نیز از این بخش قابل تنظیم است.</p><div class="table-wrap"><table><thead><tr><th>نوع حساب</th><th>قیمت ماهانه (تومان)</th><th>دوره آزمایشی (روز)</th><th>آخرین بروزرسانی</th><th>عملیات</th></tr></thead><tbody>${planRows}</tbody></table></div><div id="financeMsg" aria-live="polite"></div></div><div class="panel"><h3>تاریخچه تغییر تعرفه‌ها</h3>${history}</div><div class="notice">مدیرکل و مدیر مدرسه رایگان هستند. این بخش مدیریت تعرفه‌ها را انجام می‌دهد؛ اتصال درگاه پرداخت، آغاز/تمدید اشتراک و اعمال محدودیت پس از انقضا هنوز نیازمند پیاده‌سازی جداگانه است. تغییر تعرفه در این صفحه به‌تنهایی سازوکار حفظ قیمت اشتراک فعال را اجرا نمی‌کند.</div>`;
+    view.querySelectorAll('.save-plan').forEach(btn=>btn.onclick=async()=>{
+      const tr=btn.closest('tr'),role=tr.dataset.role,price=Number(tr.querySelector('.finance-price').value),trial=Number(tr.querySelector('.finance-trial').value);
+      if(!Number.isSafeInteger(price)||price<0||!Number.isInteger(trial)||trial<0||trial>30){msg($('financeMsg'),'قیمت باید عدد صحیح نامنفی و دوره آزمایشی بین صفر تا ۳۰ روز باشد.');return;}
+      btn.disabled=true;btn.textContent='در حال ذخیره...';
+      const {error}=await client.from('platform_subscription_plans').upsert({role,monthly_price_toman:price,trial_days:trial,effective_from:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:'role'});
+      btn.disabled=false;btn.textContent='ذخیره تعرفه';
+      if(error){msg($('financeMsg'),'ذخیره تعرفه ناموفق بود: '+error.message);return;}
+      msg($('financeMsg'),'تعرفه با موفقیت ذخیره شد. تاریخچه تغییرات توسط پایگاه داده ثبت می‌شود.','success');
+      await renderFinance(view);
+    });
   }
 
   $('logoutBtn').onclick=async()=>{if(client) await client.auth.signOut();currentUser=null;profile=null;activeView='home';show($('appSection'),false);show($('pendingSection'),false);show($('authSection'),true);show($('logoutBtn'),false);show($('profileBtn'),false);show($('updateBtn'),false);show($('installBtn'),false);$('appWindowOverlay').classList.remove('open');$('headerUser').textContent='';$('authMsg').textContent='';};
