@@ -258,7 +258,18 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     if(profile.role==='teacher') cards=[['کلاس‌های من','فهرست کلاس‌های تخصیص‌یافته'],['ثبت نمره','ثبت و مشاهده عملکرد آموزشی دانش‌آموزان'],['تکالیف','تعریف تکلیف و آزمون']];
     if(profile.role==='student') cards=[['کارنامه','مشاهده نمرات و وضعیت تحصیلی'],['برنامه آموزشی','مشاهده برنامه هفتگی'],['حضور و غیاب','سوابق حضور، غیبت و تأخیر']];
     if(profile.role==='parent') cards=[['وضعیت فرزند','مشاهده عملکرد تحصیلی فرزندان'],['کارنامه','نمرات و گزارش آموزشی'],['اطلاع‌رسانی','پیام‌ها و هشدارهای مدرسه']];
-    view.innerHTML=`<div class="panel"><h3>${title}</h3><p class="hint">این بخش هنوز به جداول مربوطه متصل نشده است.</p>${activeView==='home'?statCards([['نقش',roleNames[profile.role]||profile.role],['وضعیت حساب','فعال'],['نام کاربری',escapeHtml(profile.username||'—')],['سامانه','متصل']]):''}</div>${moduleCards(cards)}<div class="notice">بخش‌های نمرات و برنامه هفتگی به پایگاه داده متصل شده‌اند. حضور و غیاب، تکالیف، پیام‌رسان و گزارش‌ها هنوز نیازمند پیاده‌سازی هستند.</div>`;
+    view.innerHTML=`<div class="panel"><h3>${title}</h3><p class="hint">این بخش هنوز به جداول مربوطه متصل نشده است.</p>${activeView==='home'?statCards([['نقش',roleNames[profile.role]||profile.role],['وضعیت حساب','فعال'],['نام کاربری',escapeHtml(profile.username||'—')],['سامانه','متصل']]):''}</div>${profile.role==='admin' && activeView==='home'?'<div class="panel" id="adminSchoolInfo"><h3>اطلاعات مدرسه من</h3><p class="hint">در حال دریافت نام و کد اختصاصی مدرسه...</p></div>':''}${moduleCards(cards)}<div class="notice">بخش‌های نمرات و برنامه هفتگی به پایگاه داده متصل شده‌اند. حضور و غیاب، تکالیف، پیام‌رسان و گزارش‌ها هنوز نیازمند پیاده‌سازی هستند.</div>`;
+    if(profile.role==='admin' && activeView==='home') loadAdminSchoolInfo();
+  }
+
+  async function loadAdminSchoolInfo(){
+    const box=$('adminSchoolInfo');
+    if(!box) return;
+    if(!profile.school_id){box.innerHTML='<h3>اطلاعات مدرسه من</h3><p class="error">برای این حساب، شناسه مدرسه ثبت نشده است. لطفاً با مدیرکل سامانه تماس بگیرید.</p>';return;}
+    const {data,error}=await client.from('schools').select('name,school_code,status').eq('id',profile.school_id).maybeSingle();
+    if(error){box.innerHTML=`<h3>اطلاعات مدرسه من</h3><p class="error">دریافت اطلاعات مدرسه ناموفق بود: ${escapeHtml(error.message)}</p>`;return;}
+    if(!data){box.innerHTML='<h3>اطلاعات مدرسه من</h3><p class="error">مدرسه مرتبط با این حساب پیدا نشد.</p>';return;}
+    box.innerHTML=`<h3>اطلاعات مدرسه من</h3><div class="grid2"><div><span class="hint">نام مدرسه</span><p><b>${escapeHtml(data.name||'—')}</b></p></div><div><span class="hint">کد اختصاصی مدرسه</span><p><b dir="ltr">${escapeHtml(data.school_code||'—')}</b></p></div><div><span class="hint">وضعیت مدرسه</span><p><span class="badge ${data.status==='active'?'active':'pending'}">${escapeHtml(data.status||'نامشخص')}</span></p></div></div>`;
   }
 
   const weekDays={1:'شنبه',2:'یکشنبه',3:'دوشنبه',4:'سه‌شنبه',5:'چهارشنبه',6:'پنجشنبه'};
