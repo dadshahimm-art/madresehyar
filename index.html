@@ -46,6 +46,8 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     <label for="regUsername">نام کاربری</label><input id="regUsername" required maxlength="60">
     <label for="regEmail">ایمیل</label><input id="regEmail" type="email" required>
     <label for="regPhone">شماره تلفن</label><input id="regPhone" type="tel">
+    <label for="regSchoolCode">کد مدرسه</label><input id="regSchoolCode" required maxlength="60" placeholder="مثلاً OMKOLOSOOM-001" autocomplete="off">
+    <div class="field-note">کد مدرسه را از مدیر مدرسه دریافت کنید.</div>
     <label for="regRole">نوع حساب درخواستی</label>
     <select id="regRole" required><option value="student">دانش‌آموز</option><option value="teacher">دبیر</option><option value="parent">والد</option></select>
     <label for="regPassword">رمز عبور (حداقل ۸ نویسه)</label><input id="regPassword" type="password" minlength="8" required autocomplete="new-password">
@@ -77,7 +79,7 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
   'use strict';
   const $ = id => document.getElementById(id);
   let client = null, currentUser = null, profile = null, activeView = 'home';
-  const roleNames = {admin:'مدیر',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'};
+  const roleNames = {super_admin:'مدیر کل سامانه',admin:'مدیر مدرسه',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'};
   const config = {
     url: localStorage.getItem('myar_url') || '',
     key: localStorage.getItem('myar_key') || ''
@@ -119,69 +121,99 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     e.preventDefault(); if(!client && !connect()) return;
     msg($('authMsg'),'در حال ایجاد حساب...','hint');
     const email=$('regEmail').value.trim(), password=$('regPassword').value;
-    const role=$('regRole').value;
-    const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:$('regName').value.trim(),username:$('regUsername').value.trim(),phone:$('regPhone').value.trim(),requested_role:role}}});
+    const role=$('regRole').value, schoolCode=$('regSchoolCode').value.trim();
+    const registration={full_name:$('regName').value.trim(),username:$('regUsername').value.trim(),phone:$('regPhone').value.trim(),requested_role:role,school_code:schoolCode};
+    const {data,error}=await client.auth.signUp({email,password,options:{data:registration}});
     if(error){msg($('authMsg'),'ثبت‌نام ناموفق: '+error.message);return;}
     if(!data.user){msg($('authMsg'),'حساب ایجاد نشد؛ دوباره تلاش کنید.');return;}
-    // اطلاعات درخواست در metadata ذخیره می‌شود تا پس از تأیید ایمیل نیز قابل بازیابی باشد.
-    const sessionUser=data.user;
     if(!data.session){
-      msg($('authMsg'),'حساب ورود ساخته شد. ایمیل خود را تأیید کنید و سپس با همان ایمیل و رمز وارد شوید؛ درخواست مدرسه‌ای هنگام ورود ثبت می‌شود.','success');
+      msg($('authMsg'),'حساب ورود ساخته شد. ایمیل خود را تأیید کنید و سپس با همان ایمیل و رمز وارد شوید؛ درخواست مدرسه‌ای پس از ورود ثبت می‌شود.','success');
       return;
     }
-    const row={user_id:sessionUser.id,username:$('regUsername').value.trim(),full_name:$('regName').value.trim(),phone:$('regPhone').value.trim()||null,email,role,status:'pending'};
-    const {error:profileError}=await client.from('user_profiles').insert(row);
-    if(profileError){msg($('authMsg'),'حساب ورود ساخته شد، اما ثبت پروفایل ناموفق بود: '+profileError.message+'؛ دوباره وارد شوید یا با مدیر سامانه تماس بگیرید.');return;}
-    msg($('authMsg'),'ثبت‌نام انجام شد و درخواست شما در انتظار تأیید مدیر است.','success');
-    await loadSession(sessionUser);
+    await loadSession(data.user);
   });
+
+  async function submitPendingRegistration(user, meta, formValues=null){
+    const role=formValues?.role || meta.requested_role;
+    const schoolCode=formValues?.school_code || meta.school_code;
+    const fullName=formValues?.full_name || meta.full_name || user.email;
+    const username=formValues?.username || meta.username || '';
+    const phone=formValues?.phone || meta.phone || '';
+    if(!['teacher','student','parent'].includes(role) || !schoolCode){
+      return {needsDetails:true};
+    }
+    const {error}=await client.rpc('submit_school_registration',{
+      p_school_code:schoolCode,
+      p_role:role,
+      p_full_name:fullName,
+      p_username:username,
+      p_phone:phone
+    });
+    if(error) return {error};
+    return {ok:true};
+  }
 
   async function loadSession(user){
     currentUser=user;
-    const {data,error}=await client.from('user_profiles').select('user_id,username,full_name,email,role,status,phone').eq('user_id',user.id).maybeSingle();
+    const profileFields='user_id,username,full_name,email,role,status,phone,school_id';
+    let {data,error}=await client.from('user_profiles').select(profileFields).eq('user_id',user.id).maybeSingle();
     if(error){msg($('authMsg'),'دریافت پروفایل ناموفق بود: '+error.message);return;}
-    profile=data;
-    if(!profile){
+    if(!data){
       const meta=user.user_metadata||{};
-      const requestedRole=meta.requested_role;
-      if(['teacher','student','parent'].includes(requestedRole)){
-        const newProfile={user_id:user.id,username:meta.username||null,full_name:meta.full_name||user.email,phone:meta.phone||null,email:user.email,role:requestedRole,status:'pending'};
-        const {error:insertError}=await client.from('user_profiles').insert(newProfile);
-        if(insertError){show($('pendingSection'),false);show($('appSection'),false);show($('authSection'),true);msg($('authMsg'),'ساخت درخواست مدرسه‌ای انجام نشد: '+insertError.message+'؛ با مدیر سامانه تماس بگیرید.');return;}
-        const {data:created,error:reloadError}=await client.from('user_profiles').select('user_id,username,full_name,email,role,status,phone').eq('user_id',user.id).maybeSingle();
-        if(reloadError||!created){show($('authSection'),true);msg($('authMsg'),'درخواست ثبت شد، اما دریافت آن با خطا روبه‌رو شد. یک بار خارج و دوباره وارد شوید.');return;}
-        profile=created;
-      } else {
+      const submitted=await submitPendingRegistration(user,meta);
+      if(submitted.error){
+        // In case a previous request succeeded but the response was interrupted, re-read the profile.
+        const retry=await client.from('user_profiles').select(profileFields).eq('user_id',user.id).maybeSingle();
+        if(retry.error||!retry.data){
+          show($('pendingSection'),false);show($('appSection'),false);show($('authSection'),true);
+          msg($('authMsg'),'ثبت درخواست مدرسه‌ای انجام نشد: '+submitted.error.message+'؛ کد مدرسه و وضعیت حساب را بررسی کنید.');return;
+        }
+        data=retry.data;
+      }else if(submitted.needsDetails){
         show($('pendingSection'),false);show($('appSection'),false);show($('authSection'),true);
-        $('authMsg').innerHTML=`<div class="notice">این حساب قبلاً ساخته شده، اما اطلاعات درخواست مدرسه‌ای آن ثبت نشده است. لطفاً فرم زیر را تکمیل کنید تا درخواست شما برای مدیر ارسال شود.</div>
+        $('authMsg').innerHTML=`<div class="notice">برای ثبت درخواست مدرسه‌ای، اطلاعات زیر را تکمیل کنید. کد مدرسه را از مدیر دریافت کنید.</div>
           <form id="completeProfileForm"><label>نام و نام خانوادگی</label><input id="completeName" required maxlength="100" value="${escapeHtml(meta.full_name||'')}">
           <label>نام کاربری</label><input id="completeUsername" required maxlength="60" value="${escapeHtml(meta.username||'')}">
           <label>شماره تلفن</label><input id="completePhone" type="tel" value="${escapeHtml(meta.phone||'')}">
+          <label>کد مدرسه</label><input id="completeSchoolCode" required maxlength="60" value="${escapeHtml(meta.school_code||'')}">
           <label>نوع حساب درخواستی</label><select id="completeRole"><option value="student">دانش‌آموز</option><option value="teacher">دبیر</option><option value="parent">والد</option></select>
           <button type="submit" style="width:100%;margin-top:16px">ارسال درخواست برای مدیر</button></form>`;
+        if(['teacher','student','parent'].includes(meta.requested_role)) $('completeRole').value=meta.requested_role;
         $('completeProfileForm').addEventListener('submit',async ev=>{
           ev.preventDefault();
-          const requested={user_id:user.id,username:$('completeUsername').value.trim(),full_name:$('completeName').value.trim(),phone:$('completePhone').value.trim()||null,email:user.email,role:$('completeRole').value,status:'pending'};
-          const {error:saveError}=await client.from('user_profiles').insert(requested);
-          if(saveError){msg($('authMsg'),'ثبت درخواست ناموفق بود: '+saveError.message);return;}
+          const values={full_name:$('completeName').value.trim(),username:$('completeUsername').value.trim(),phone:$('completePhone').value.trim(),school_code:$('completeSchoolCode').value.trim(),role:$('completeRole').value};
+          const result=await submitPendingRegistration(user,meta,values);
+          if(result.error){msg($('authMsg'),'ثبت درخواست ناموفق بود: '+result.error.message);return;}
           await loadSession(user);
         });
         return;
       }
     }
+    if(!data){
+      const retry=await client.from('user_profiles').select(profileFields).eq('user_id',user.id).maybeSingle();
+      if(retry.error||!retry.data){show($('authSection'),true);msg($('authMsg'),'پروفایل هنوز در دسترس نیست؛ یک بار خارج و دوباره وارد شوید.');return;}
+      data=retry.data;
+    }
+    profile=data;
+    // The authoritative role comes from the protected database function, not editable profile metadata.
+    const roleResult=await client.rpc('current_school_role');
+    if(roleResult.error){show($('authSection'),true);msg($('authMsg'),'تشخیص سطح دسترسی ناموفق بود: '+roleResult.error.message);return;}
+    if(roleResult.data) profile={...profile,role:roleResult.data};
     show($('authSection'),false);show($('setupNotice'),false);
-    if(profile.status!=='active' && profile.role!=='admin'){
+    if(profile.status!=='active' && !['admin','super_admin'].includes(profile.role)){
       show($('pendingSection'),true);show($('appSection'),false);show($('logoutBtn'),true);$('headerUser').textContent=profile.full_name||user.email;return;
     }
     show($('pendingSection'),false);show($('appSection'),true);show($('logoutBtn'),true);
     $('headerUser').textContent=profile.full_name||user.email;
     $('welcomeTitle').textContent='سلام '+(profile.full_name||'کاربر مدرسه‌یار');
-    $('welcomeSub').textContent='به سامانه مدیریت مدرسه خوش آمدید.';
+    $('welcomeSub').textContent=profile.role==='super_admin'?'مدیریت مرکزی مدارس و کاربران سامانه':'به سامانه مدیریت مدرسه خوش آمدید.';
     $('roleBadge').textContent=roleNames[profile.role]||profile.role;
+    activeView='home';
     renderApp();
   }
 
   const menus={
+    super_admin:[['home','نمای کلی'],['schools','مدیریت مدارس'],['approvals','درخواست‌های ثبت‌نام'],['users','کاربران سامانه']],
     admin:[['home','نمای کلی'],['approvals','درخواست‌های ثبت‌نام'],['users','مدیریت کاربران'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['reports','گزارش‌ها'],['settings','تنظیمات']],
     teacher:[['home','نمای کلی'],['classes','کلاس‌های من'],['grades','ثبت نمره'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان']],
     student:[['home','نمای کلی'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان']],
@@ -197,15 +229,17 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
   function moduleCards(items){return `<div class="module-grid">${items.map(([title,desc])=>`<div class="module"><h4>${title}</h4><div class="hint">${desc}</div></div>`).join('')}</div>`;}
   function renderView(){
     const view=$('dashboardView');
-    if(activeView==='approvals' && profile.role==='admin'){renderApprovals(view);return;}
-    if(activeView==='users' && profile.role==='admin'){renderUsers(view);return;}
+    if(activeView==='schools' && profile.role==='super_admin'){renderSchools(view);return;}
+    if(activeView==='approvals' && ['admin','super_admin'].includes(profile.role)){renderApprovals(view);return;}
+    if(activeView==='users' && ['admin','super_admin'].includes(profile.role)){renderUsers(view);return;}
     if(activeView==='grades'){renderGrades(view);return;}
     if(activeView==='timetable'){renderTimetable(view);return;}
     if(activeView==='attendance'){renderAttendance(view);return;}
     if(activeView==='classes' && profile.role==='teacher'){renderTeacherClasses(view);return;}
-    const labels={home:'نمای کلی',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',homework:'تکالیف و آزمون‌ها',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
+    const labels={home:'نمای کلی',schools:'مدیریت مدارس',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',homework:'تکالیف و آزمون‌ها',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
     const title=(menus[profile.role]||menus.student).find(x=>x[0]===activeView)?.[1]||labels[activeView]||'بخش سامانه';
     let cards=[];
+    if(profile.role==='super_admin') cards=[['مدیریت مدارس','ایجاد و مشاهده مدارس ثبت‌شده در سامانه'],['امنیت و دسترسی','تشخیص سطح دسترسی مدیر کل از پایگاه داده']];
     if(profile.role==='admin') cards=[['مدیریت کاربران','تأیید ثبت‌نام و تعیین نقش کاربران'],['امور آموزشی','مدیریت نمرات، کلاس‌ها و برنامه هفتگی'],['ارتباطات','اطلاع‌رسانی و پیام‌رسان مدرسه']];
     if(profile.role==='teacher') cards=[['کلاس‌های من','فهرست کلاس‌های تخصیص‌یافته'],['ثبت نمره','ثبت و مشاهده عملکرد آموزشی دانش‌آموزان'],['تکالیف','تعریف تکلیف و آزمون']];
     if(profile.role==='student') cards=[['کارنامه','مشاهده نمرات و وضعیت تحصیلی'],['برنامه آموزشی','مشاهده برنامه هفتگی'],['حضور و غیاب','سوابق حضور، غیبت و تأخیر']];
@@ -367,6 +401,40 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
     }catch(e){showDbError(view,'حضور و غیاب',e);}
   }
 
+  async function renderSchools(view){
+    view.innerHTML='<div class="panel"><h3>مدیریت مدارس</h3><p class="hint">در حال دریافت فهرست مدارس...</p></div>';
+    const {data:schools,error}=await client.from('schools').select('id,name,school_code,status,created_at').order('created_at',{ascending:false});
+    if(error){view.innerHTML=`<div class="panel"><h3>مدیریت مدارس</h3><p class="error">${escapeHtml(error.message)}</p></div>`;return;}
+    const {data:activeUsers,error:userError}=await client.from('user_profiles').select('user_id,full_name,username,email,role,status').eq('status','active').neq('user_id',currentUser.id).order('full_name');
+    if(userError){view.innerHTML=`<div class="panel"><h3>تعیین مدیر مدرسه</h3><p class="error">دریافت کاربران فعال ناموفق بود: ${escapeHtml(userError.message)}</p></div>`;return;}
+    const userOptions=(activeUsers||[]).map(u=>`<option value="${u.user_id}">${escapeHtml(u.full_name||u.username||u.email)} · ${escapeHtml(u.email||'')}</option>`).join('');
+    const schoolOptions=(schools||[]).map(x=>`<option value="${x.id}">${escapeHtml(x.name)} · ${escapeHtml(x.school_code)}</option>`).join('');
+    view.innerHTML=`<div class="panel"><h3>افزودن مدرسه جدید</h3>
+      <p class="hint">این بخش فقط برای مدیر کل سامانه نمایش داده می‌شود.</p>
+      <form id="schoolCreateForm"><div class="grid2"><div><label>نام مدرسه</label><input id="schoolName" required maxlength="180" placeholder="نام کامل مدرسه"></div><div><label>کد مدرسه</label><input id="schoolCode" required maxlength="60" placeholder="کد یکتای مدرسه"></div></div>
+      <div class="form-actions"><button type="submit">ثبت مدرسه</button></div><div id="schoolMsg" aria-live="polite"></div></form></div>
+      <div class="panel"><h3>تعیین مدیر مدرسه</h3><p class="hint">حساب کاربری باید از قبل فعال شده باشد. پس از تعیین، این حساب فقط مدیر همان مدرسه خواهد بود.</p>
+      <form id="assignAdminForm"><div class="grid2"><div><label>مدرسه</label><select id="assignSchool" required><option value="">انتخاب مدرسه</option>${schoolOptions}</select></div><div><label>حساب کاربری فعال</label><select id="assignUser" required><option value="">انتخاب کاربر</option>${userOptions}</select></div></div>
+      <div class="form-actions"><button type="submit" ${!schools?.length||!activeUsers?.length?'disabled':''}>تعیین مدیر این مدرسه</button></div><div id="assignMsg" aria-live="polite"></div></form></div>
+      <div class="panel"><h3>مدارس ثبت‌شده</h3>${schools?.length?`<div class="table-wrap"><table><thead><tr><th>نام مدرسه</th><th>کد مدرسه</th><th>وضعیت</th></tr></thead><tbody>${schools.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.school_code)}</td><td><span class="badge ${x.status==='active'?'active':'pending'}">${escapeHtml(x.status)}</span></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">هنوز مدرسه‌ای ثبت نشده است.</div>'}</div>`;
+    $('assignAdminForm').onsubmit=async e=>{
+      e.preventDefault();
+      const {error:assignError}=await client.rpc('assign_school_admin',{p_user_id:$('assignUser').value,p_school_id:$('assignSchool').value});
+      if(assignError){msg($('assignMsg'),'تعیین مدیر انجام نشد: '+assignError.message);return;}
+      msg($('assignMsg'),'مدیر مدرسه با موفقیت تعیین شد.','success');
+      await renderSchools(view);
+    };
+    $('schoolCreateForm').onsubmit=async e=>{
+      e.preventDefault();
+      const name=$('schoolName').value.trim(), code=$('schoolCode').value.trim();
+      if(!name||!code){msg($('schoolMsg'),'نام و کد مدرسه الزامی است.');return;}
+      const {error:saveError}=await client.from('schools').insert({name,school_code:code,status:'active',created_by:currentUser.id});
+      if(saveError){msg($('schoolMsg'),'ثبت مدرسه ناموفق بود: '+saveError.message);return;}
+      msg($('schoolMsg'),'مدرسه با موفقیت ثبت شد.','success');
+      await renderSchools(view);
+    };
+  }
+
   async function renderApprovals(view){
     view.innerHTML='<div class="panel"><h3>درخواست‌های در انتظار تأیید</h3><p class="hint">در حال دریافت فهرست...</p></div>';
     const {data,error}=await client.from('user_profiles').select('user_id,username,full_name,email,phone,role,status,created_at').eq('status','pending').order('created_at',{ascending:true});
@@ -383,12 +451,12 @@ header{background:linear-gradient(120deg,var(--navy),#245f7e);color:#fff;padding
   }
   async function renderUsers(view){
     view.innerHTML='<div class="panel"><h3>مدیریت کاربران</h3><p class="hint">در حال دریافت اطلاعات...</p></div>';
-    const {data,error}=await client.from('user_profiles').select('user_id,username,full_name,email,role,status').order('created_at',{ascending:false}).limit(200);
+    const {data,error}=await client.from('user_profiles').select('user_id,username,full_name,email,role,status,school_id').order('created_at',{ascending:false}).limit(200);
     if(error){view.innerHTML=`<div class="panel"><h3>مدیریت کاربران</h3><p class="error">${escapeHtml(error.message)}</p></div>`;return;}
     view.innerHTML=`<div class="panel"><h3>کاربران سامانه</h3><div class="table-wrap"><table><thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>وضعیت</th></tr></thead><tbody>${(data||[]).map(r=>`<tr><td>${escapeHtml(r.full_name||r.username)}</td><td>${escapeHtml(r.email)}</td><td>${escapeHtml(roleNames[r.role]||r.role)}</td><td><span class="badge ${r.status==='active'?'active':'pending'}">${escapeHtml(r.status)}</span></td></tr>`).join('')}</tbody></table></div></div>`;
   }
 
-  $('logoutBtn').onclick=async()=>{if(client) await client.auth.signOut();currentUser=null;profile=null;show($('appSection'),false);show($('pendingSection'),false);show($('authSection'),true);show($('logoutBtn'),false);$('headerUser').textContent='';$('authMsg').textContent='';};
+  $('logoutBtn').onclick=async()=>{if(client) await client.auth.signOut();currentUser=null;profile=null;activeView='home';show($('appSection'),false);show($('pendingSection'),false);show($('authSection'),true);show($('logoutBtn'),false);$('headerUser').textContent='';$('authMsg').textContent='';};
   if(client){
     client.auth.getSession().then(({data})=>{if(data.session)loadSession(data.session.user);});
     client.auth.onAuthStateChange((_event,session)=>{if(session && !profile) setTimeout(()=>loadSession(session.user),0);});
