@@ -64,6 +64,50 @@ header small{color:#82909e;opacity:1}
 .dashboard-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.dashboard-tile{min-height:150px;background:#fff;border:1px solid #dfe6ed;border-radius:22px;padding:20px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;color:#596674;text-align:center;box-shadow:0 4px 16px #153b5708;transition:transform .15s,border-color .15s}.dashboard-tile:active{transform:scale(.98)}.tile-icon{width:66px;height:66px;border-radius:18px;background:#eaf0f5;color:#17496b;display:grid;place-items:center;font-size:29px}.dashboard-tile b{font-size:15px;line-height:1.7}.dashboard-tile:hover{border-color:#9eb8ca;background:#fcfdff}.student-code-card{margin-top:18px;padding:17px;border-radius:18px;background:linear-gradient(120deg,#123653,#176b79);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.student-code-card small{display:block;color:#c7e4e5;margin-bottom:6px}.student-code-card strong{font-family:monospace;direction:ltr;font-size:17px;letter-spacing:1px}.student-code-card button{background:#ffffff20;color:#fff;border:1px solid #ffffff55}
 @media(max-width:600px){.wrap{margin:12px auto}.dashboard-tiles{gap:11px}.dashboard-tile{min-height:132px;padding:15px 8px;border-radius:19px}.tile-icon{width:58px;height:58px;font-size:26px}.dashboard-tile b{font-size:14px}.dashboard-hero{padding:16px;border-radius:18px}.header-tools #menuToggle{padding:8px 10px}}
 
+
+/* بازطراحی بصری پنل دبیر و کاربرگ نمرات - نسخه 1.6.0 */
+:root{--navy:#123d63;--blue:#0789c9;--teal:#16a6a0;--gold:#e0ad37;--bg:#edf3fa;--line:#dce5ee}
+body{background:linear-gradient(150deg,#f3f6fb 0%,#e9f0f8 100%);color:#263747}
+header{background:linear-gradient(105deg,#087fc0,#079bd2);color:#fff;border:0;box-shadow:0 5px 20px #087fc026;min-height:68px}
+header small{color:#e8f7ff}
+.header-tools #menuToggle{background:#ffffff20;color:#fff;border:1px solid #ffffff45}
+.dashboard-hero{background:linear-gradient(115deg,#fff,#f2f9ff);border:1px solid #dce9f2;border-right:5px solid #0789c9;box-shadow:0 7px 22px #183c5b0a;padding:22px 24px}
+.dashboard-hero h3{font-size:20px;color:#183b59}.dashboard-hero p{color:#7a8997}
+.hero-icon{background:#e6f5fd;color:#0789c9;border:1px solid #d3edf9}
+.dashboard-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.dashboard-tile{min-height:146px;border:1px solid #e0e8ef;border-radius:20px;box-shadow:0 5px 18px #1236530b;color:#34485a;position:relative;overflow:hidden}
+.dashboard-tile:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#0789c9,#19b6c1);opacity:0;transition:opacity .18s}
+.dashboard-tile:hover:before{opacity:1}
+.tile-icon{background:linear-gradient(145deg,#e9f7ff,#e9f1fa);color:#0789c9;border:1px solid #d9edf8;box-shadow:0 4px 12px #0789c912}
+.dashboard-tile b{font-size:15px;color:#33495b}
+#nav.sidebar{width:min(350px,88vw);border-radius:0 0 0 22px}
+.drawer-brand{background:linear-gradient(110deg,#087fc0,#079bd2);color:#fff;border:0}
+.drawer-brand small{color:#e4f6ff}.brand-mark{background:#ffffff20;color:#fff;border-color:#ffffff55}
+.drawer-close{color:#fff!important}
+#navItems button{padding:12px 14px;border-radius:13px}
+#navItems button:before{content:'◆';background:#e9f5fb;color:#0789c9;font-size:15px}
+#navItems button.active,#navItems button:hover{background:#eaf6fc;box-shadow:inset -4px 0 #0789c9}
+.drawer-user{background:#f0f6fb;border:1px solid #e2ebf2}
+.panel,.module,.stat{border-radius:19px;box-shadow:0 6px 22px #153b5709}
+button{background:linear-gradient(110deg,#087fc0,#079bd2);border-radius:12px}
+button.secondary{background:#e9f2f8;color:#155276}
+.teacher-gradebook{background:#fff;border:1px solid #dce5ec;border-radius:22px;overflow:hidden;box-shadow:0 7px 24px #173b570d;margin-top:14px}
+.teacher-gradebook-head{padding:20px 20px 16px;border-bottom:2px solid #263746;background:linear-gradient(120deg,#fff,#f8fbfe)}
+.teacher-gradebook-head h3{margin:0 0 8px;font-size:19px;color:#142b3e}
+.teacher-gradebook-meta{color:#7a8794;line-height:2;font-size:13px}
+.teacher-gradebook-note{padding:12px 18px;background:#f0f5fa;color:#657587;border-bottom:1px solid #e3eaf0;line-height:1.8}
+.teacher-gradebook .table-wrap{overflow:auto}
+.teacher-gradebook table{min-width:680px;border-collapse:separate;border-spacing:0}
+.teacher-gradebook th{background:#e9eff5;color:#536579;padding:14px 12px;font-size:13px;white-space:nowrap}
+.teacher-gradebook td{padding:17px 12px;border-bottom:1px solid #e5ebf0;background:#fff}
+.teacher-gradebook tbody tr:last-child td{border-bottom:0}
+.teacher-gradebook tbody tr:hover td{background:#f8fbfe}
+.teacher-gradebook .grade-value{font-size:17px;font-weight:bold;color:#17628a}
+.teacher-gradebook .grade-date{color:#15905d;font-weight:bold}
+.teacher-gradebook-foot{padding:15px 18px;border-top:1px solid #e4eaf0;background:#fbfcfe;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#5e7080;font-weight:bold}
+@media(max-width:700px){.dashboard-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.dashboard-tile{min-height:132px;padding:14px 8px}.teacher-gradebook-head{padding:16px 14px}.teacher-gradebook th{padding:12px 10px}.teacher-gradebook td{padding:15px 10px}}
+@media(max-width:420px){.dashboard-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-tile{min-height:124px}.tile-icon{width:54px;height:54px}}
+
 </style>
 </head>
 <body>
@@ -395,7 +439,7 @@ header small{color:#82909e;opacity:1}
       };
       const tiles=tileSets[profile.role]||tileSets.student;
       const code=(currentUser?.id||profile.user_id||'').toUpperCase();
-      view.innerHTML=`<div class="dashboard-hero"><div><h3>${profile.role==='teacher'?'طراحی سؤال با هوش مصنوعی':`خوش آمدید، ${escapeHtml(profile.full_name||'کاربر مدرسه‌یار')}`}</h3><p>${profile.role==='teacher'?'تولید سؤال استاندارد از متن درس':'به پنل اختصاصی مدرسه‌یار خوش آمدید'}</p></div><div class="hero-icon">✦</div></div><div class="dashboard-tiles">${tiles.map(([label,icon,id])=>`<button type="button" class="dashboard-tile" data-tile="${id}"><span class="tile-icon">${icon}</span><b>${label}</b></button>`).join('')}</div>${profile.role==='student'?`<div class="student-code-card"><div><small>کد کاربری یکتای دانش‌آموز</small><strong>${escapeHtml(code)}</strong></div><button type="button" id="copyStudentCode">کپی کد</button></div>`:''}${profile.role==='admin'?'<div class="panel" id="adminSchoolInfo" style="margin-top:18px"><h3>اطلاعات مدرسه من</h3><p class="hint">در حال دریافت نام و کد اختصاصی مدرسه...</p></div>':''}`;
+      view.innerHTML=`<div class="dashboard-hero"><div><h3>${profile.role==='teacher'?`کاربرگ دبیر · ${escapeHtml(profile.full_name||'همکار گرامی')}`:`خوش آمدید، ${escapeHtml(profile.full_name||'کاربر مدرسه‌یار')}`}</h3><p>${profile.role==='teacher'?'دسترسی سریع به کلاس‌ها، نمرات، حضور و غیاب و ابزارهای آموزشی':'به پنل اختصاصی مدرسه‌یار خوش آمدید'}</p></div><div class="hero-icon">✦</div></div><div class="dashboard-tiles">${tiles.map(([label,icon,id])=>`<button type="button" class="dashboard-tile" data-tile="${id}"><span class="tile-icon">${icon}</span><b>${label}</b></button>`).join('')}</div>${profile.role==='student'?`<div class="student-code-card"><div><small>کد کاربری یکتای دانش‌آموز</small><strong>${escapeHtml(code)}</strong></div><button type="button" id="copyStudentCode">کپی کد</button></div>`:''}${profile.role==='admin'?'<div class="panel" id="adminSchoolInfo" style="margin-top:18px"><h3>اطلاعات مدرسه من</h3><p class="hint">در حال دریافت نام و کد اختصاصی مدرسه...</p></div>':''}`;
       view.querySelectorAll('[data-tile]').forEach(b=>b.onclick=()=>{activeView=b.dataset.tile;renderApp();});
       if(profile.role==='student')$('copyStudentCode').onclick=()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(code).then(()=>alert('کد کاربری کپی شد.')).catch(()=>prompt('کد کاربری:',code));else prompt('کد کاربری:',code);};
       if(profile.role==='admin')loadAdminSchoolInfo();
@@ -561,7 +605,9 @@ header small{color:#82909e;opacity:1}
           if(classResult.error){box.innerHTML=`<p class="error">دریافت نام کلاس‌ها ناموفق بود: ${escapeHtml(classResult.error.message)}</p>`;return;}
           const names={};(peopleResult.data||[]).forEach(p=>names[p.user_id]=p.full_name||p.username||'—');
           const classNames={};(classResult.data||[]).forEach(c=>classNames[c.id]=c.class_name);
-          box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>کلاس</th><th>درس</th><th>آزمون</th><th>نمره</th><th>تاریخ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(names[r.student_id]||'—')}</td><td>${escapeHtml(classNames[r.class_id]||'—')}</td><td>${escapeHtml(r.subject)}</td><td>${escapeHtml(r.exam_title)}</td><td><b>${escapeHtml(r.score)} / ${escapeHtml(r.max_score)}</b></td><td>${faDate(r.exam_date)}</td></tr>`).join('')}</tbody></table></div>`;
+          const avgPct=rows.length?rows.reduce((sum,r)=>sum+(Number(r.max_score)>0?Number(r.score)/Number(r.max_score)*100:0),0)/rows.length:0;
+          const classLabel=[...new Set(rows.map(r=>classNames[r.class_id]).filter(Boolean))].join('، ')||'کلاس‌های من';
+          box.innerHTML=`<section class="teacher-gradebook"><div class="teacher-gradebook-head"><h3>کاربرگ نمرات دبیر — ${escapeHtml(rows[0]?.subject||'ارزیابی آموزشی')}</h3><div class="teacher-gradebook-meta">دبیر: ${escapeHtml(profile.full_name||'—')} · کلاس: ${escapeHtml(classLabel)} · سال تحصیلی: ${escapeHtml(rows[0]?.exam_date?new Date(rows[0].exam_date+'T00:00:00').toLocaleDateString('fa-IR',{year:'numeric'}):'—')}</div></div><div class="teacher-gradebook-note">سوابق ثبت‌شده نمرات دانش‌آموزان شما در این کاربرگ نمایش داده می‌شود. برای مشاهده ستون‌های بیشتر، جدول را به چپ و راست بکشید.</div><div class="table-wrap"><table><thead><tr><th>ردیف</th><th>نام دانش‌آموز</th><th>کلاس</th><th>درس</th><th>عنوان آزمون</th><th>نمره کسب‌شده</th><th>نمره کل</th><th>تاریخ آزمون</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${escapeHtml(names[r.student_id]||'—')}</b></td><td>${escapeHtml(classNames[r.class_id]||'—')}</td><td>${escapeHtml(r.subject)}</td><td>${escapeHtml(r.exam_title)}</td><td class="grade-value">${escapeHtml(r.score)}</td><td>${escapeHtml(r.max_score)}</td><td class="grade-date">${faDate(r.exam_date)}</td></tr>`).join('')}</tbody></table></div><div class="teacher-gradebook-foot"><span>تعداد نمرات ثبت‌شده: ${rows.length}</span><span>میانگین درصدی نمرات: ${avgPct.toFixed(1)}٪</span></div></section>`;
         }
         $('gClass').onchange=async()=>{const sel=$('gStudent');sel.innerHTML='<option value="">در حال دریافت...</option>';try{const students=await getStudentsForClass($('gClass').value);sel.innerHTML=students.length?students.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join(''):'<option value="">دانش‌آموزی در این کلاس نیست</option>';}catch(e){sel.innerHTML='<option value="">خطا در دریافت دانش‌آموزان</option>';msg($('gradeMsg'),e.message);}};
         $('gradeForm').onsubmit=async e=>{e.preventDefault();const score=Number($('gScore').value),max=Number($('gMax').value);if(!(max>0)||score<0||score>max){msg($('gradeMsg'),'نمره باید از صفر تا نمره کل باشد.');return;}const row={class_id:$('gClass').value,student_id:$('gStudent').value,teacher_id:currentUser.id,subject:$('gSubject').value.trim(),exam_title:$('gExam').value.trim(),score,max_score:max,exam_date:$('gDate').value||null,description:$('gDesc').value.trim()||null};const {error}=await client.from('school_grades').insert(row);if(error){msg($('gradeMsg'),'ذخیره نمره ناموفق بود: '+error.message);return;}msg($('gradeMsg'),'نمره با موفقیت در پایگاه داده ذخیره شد.','success');$('gradeForm').reset();$('gMax').value='20';$('gStudent').innerHTML='<option value="">ابتدا کلاس را انتخاب کنید</option>';await loadTeacherGradeList();};
