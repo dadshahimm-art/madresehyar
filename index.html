@@ -119,6 +119,12 @@ button.secondary{background:#e9f2f8;color:#155276}
 .report-foot{padding:13px 16px;border-top:1px solid #e4eaf0;background:#fbfcfe;color:#657587;font-size:11px;line-height:1.9}.report-empty{padding:22px;text-align:center;color:#718096}
 @media(max-width:600px){.report-head{padding:16px 13px}.report-head h3{font-size:16px}.report-stats{gap:7px;padding:10px}.report-stat{padding:10px 5px;border-radius:12px}.report-stat strong{font-size:18px}.report-stat small{font-size:10px}.report-table-wrap{padding:0 10px 10px}.report-table{min-width:0;border-collapse:separate;border-spacing:0 9px}.report-table thead{display:none}.report-table,.report-table tbody,.report-table tr,.report-table td{display:block;width:100%}.report-table tr{border:1px solid #e2e9ef;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 2px 8px #173b5708}.report-table td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #edf1f4;font-size:12px;text-align:left}.report-table td:last-child{border-bottom:0}.report-table td:before{content:attr(data-label);font-weight:bold;color:#6c7c8c;text-align:right}.report-score{font-size:13px}.report-section-title{padding:13px 13px 4px}}
 
+
+.report-actions{padding:0 14px 16px;display:flex;justify-content:flex-start}.report-pdf-btn{background:linear-gradient(135deg,#087db4,#17628a);color:#fff;border:0;border-radius:12px;padding:12px 17px;font-weight:bold;box-shadow:0 4px 12px #17628a24}.report-pdf-btn:active{transform:translateY(1px)}
+/* کارنامه ماهانه و تفکیک نیم‌سال‌ها + خروجی PDF برای مدیر، دانش‌آموز و والدین - نسخه ۱.۹.۰ */
+.report-semester-card{margin-bottom:22px}.report-month-note{padding:0 16px 12px;color:#657587;font-size:12px;line-height:1.9}.report-month-scroll{width:100%;overflow-x:auto;padding:0 12px 14px;-webkit-overflow-scrolling:touch}.report-month-table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;border:1px solid #e1e8ef;border-radius:12px;overflow:hidden}.report-month-table th{background:#e9eff5;color:#40576b;padding:13px 10px;font-size:12px;white-space:nowrap;text-align:center;border-bottom:1px solid #dce5ec}.report-month-table td{padding:14px 10px;text-align:center;border-bottom:1px solid #edf1f4;background:#fff;font-size:13px;white-space:nowrap}.report-month-table tbody tr:nth-child(even) td{background:#f9fbfd}.report-month-table tbody tr:last-child td{border-bottom:0}.report-month-table .report-subject{text-align:right;color:#263f54;white-space:normal;min-width:125px}.report-month-table .report-summary-score{font-weight:800;color:#087b59;background:#eef8f3}.report-month-table th:last-child{background:#dcefe7;color:#12694d}
+@media(max-width:600px){.report-month-scroll{padding:0 9px 12px}.report-month-table{min-width:640px}.report-month-table th{padding:11px 8px;font-size:11px}.report-month-table td{padding:12px 8px;font-size:12px}.report-month-note{font-size:11px;padding:0 13px 10px}}
+
 </style>
 </head>
 <body>
@@ -633,22 +639,77 @@ button.secondary{background:#e9f2f8;color:#155276}
       const {data:people}=await client.from('user_profiles').select('user_id,full_name,username').in('user_id',ids);
       const names={};(people||[]).forEach(p=>names[p.user_id]=p.full_name||p.username||'');
       const classIds=[...new Set(rows.map(r=>r.class_id))];const {data:classes}=await client.from('school_classes').select('id,class_name').in('id',classIds);const cn={};(classes||[]).forEach(c=>cn[c.id]=c.class_name);
+      let adminManagementHtml='';
       if(profile.role==='admin'){
-        setViewHtml(view,'مدیریت نمرات و کارنامه',`<div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>کلاس</th><th>درس</th><th>آزمون</th><th>نمره</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(names[r.student_id]||r.student_id.slice(0,8))}</td><td>${escapeHtml(cn[r.class_id]||'—')}</td><td>${escapeHtml(r.subject)}</td><td>${escapeHtml(r.exam_title)}</td><td><b>${escapeHtml(r.score)} / ${escapeHtml(r.max_score)}</b></td><td>${faDate(r.exam_date)}</td><td><button class="danger grade-delete" data-id="${r.id}">حذف</button></td></tr>`).join('')}</tbody></table></div>`);
-        view.querySelectorAll('.grade-delete').forEach(btn=>btn.onclick=async()=>{if(!confirm('این نمره حذف شود؟'))return;const {error}=await client.from('school_grades').delete().eq('id',btn.dataset.id);if(error){alert('حذف نمره ناموفق بود: '+error.message);return;}renderGrades(view);});
-        return;
+        adminManagementHtml=`<div class="panel"><h3>مدیریت نمرات ثبت‌شده</h3><div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>کلاس</th><th>درس</th><th>آزمون</th><th>نمره</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(names[r.student_id]||r.student_id.slice(0,8))}</td><td>${escapeHtml(cn[r.class_id]||'—')}</td><td>${escapeHtml(r.subject)}</td><td>${escapeHtml(r.exam_title)}</td><td><b>${escapeHtml(r.score)} / ${escapeHtml(r.max_score)}</b></td><td>${faDate(r.exam_date)}</td><td><button class="danger grade-delete" data-id="${r.id}">حذف</button></td></tr>`).join('')}</tbody></table></div></div>`;
       }
-      const studentGroups={};rows.forEach(r=>{(studentGroups[r.student_id]??=[]).push(r);});
-      const reportHtml=Object.entries(studentGroups).map(([sid,list])=>{
-        const total=list.reduce((a,r)=>a+(Number(r.max_score)||0),0),earned=list.reduce((a,r)=>a+(Number(r.score)||0),0),pct=total>0?earned/total*100:0;
-        const avg=list.length?list.reduce((a,r)=>a+(Number(r.max_score)>0?Number(r.score)/Number(r.max_score)*100:0),0)/list.length:0;
-        const classLabel=[...new Set(list.map(r=>cn[r.class_id]).filter(Boolean))].join('، ')||'—';
-        const subjectCount=new Set(list.map(r=>r.subject)).size;
-        const evalLabel=pct>=85?'بسیار خوب':pct>=70?'خوب':pct>=50?'متوسط':'نیازمند تلاش';
-        const evalClass=pct>=70?'':pct>=50?'mid':'low';
-        return `<section class="report-card"><div class="report-head"><div><h3>کارنامه تحصیلی دانش‌آموز</h3><div class="report-meta">نام: <b>${escapeHtml(names[sid]||'—')}</b> · کلاس: ${escapeHtml(classLabel)}<br>سال تحصیلی: ${escapeHtml(list.find(r=>r.exam_date)?.exam_date?new Date(list.find(r=>r.exam_date).exam_date+'T00:00:00').toLocaleDateString('fa-IR',{year:'numeric'}):'—')}</div></div><div class="report-mark">▤</div></div><div class="report-stats"><div class="report-stat"><small>تعداد ارزیابی‌ها</small><strong>${list.length}</strong></div><div class="report-stat good"><small>میانگین درصدی نمرات</small><strong>${avg.toFixed(1)}٪</strong></div><div class="report-stat ${pct<50?'warn':''}"><small>مجموع نمرات</small><strong>${earned.toFixed(2)} / ${total.toFixed(2)}</strong></div></div><div class="report-section-title">جزئیات نمرات درسی</div><div class="report-table-wrap"><table class="report-table"><thead><tr><th>درس</th><th>عنوان ارزیابی</th><th>نمره کسب‌شده</th><th>نمره کل</th><th>درصد</th><th>تاریخ</th><th>ارزیابی</th></tr></thead><tbody>${list.map(r=>{const rp=Number(r.max_score)>0?Number(r.score)/Number(r.max_score)*100:0;const label=rp>=85?'عالی':rp>=70?'خوب':rp>=50?'متوسط':'نیازمند تلاش';const cls=rp>=70?'':rp>=50?'mid':'low';return `<tr><td data-label="درس"><b>${escapeHtml(r.subject)}</b></td><td data-label="عنوان ارزیابی">${escapeHtml(r.exam_title)}</td><td data-label="نمره کسب‌شده" class="report-score">${escapeHtml(r.score)}</td><td data-label="نمره کل">${escapeHtml(r.max_score)}</td><td data-label="درصد" class="report-percent">${rp.toFixed(1)}٪</td><td data-label="تاریخ">${faDate(r.exam_date)}</td><td data-label="ارزیابی"><span class="report-eval ${cls}">${label}</span></td></tr>`;}).join('')}</tbody></table></div><div class="report-foot">خلاصه عملکرد: ${evalLabel} · تعداد درس‌ها: ${subjectCount}<br>این گزارش بر اساس نمرات ثبت‌شده در سامانه تهیه شده و جایگزین کارنامه رسمی مدرسه نیست.</div></section>`;
+      // گزارش نیم‌سال اول و دوم بر اساس ماه شمسی تاریخ هر ارزیابی ساخته می‌شود.
+      const jalaliMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+      const jalaliMonthIndex=dateValue=>{
+        if(!dateValue)return null;
+        const d=new Date(dateValue+'T12:00:00');
+        if(Number.isNaN(d.getTime()))return null;
+        const m=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{month:'long'}).format(d).replace(/\u200c/g,'').trim();
+        const idx=jalaliMonths.indexOf(m);
+        return idx>=0?idx+1:null;
+      };
+      const jalaliYearOf=dateValue=>{
+        const d=new Date(dateValue+'T12:00:00');
+        const y=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric'}).format(d);
+        return Number(String(y).replace(/[^0-9۰-۹٠-٩]/g,'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
+      };
+      const to20=r=>Number(r.max_score)>0?Number(r.score)/Number(r.max_score)*20:null;
+      const academicYearFor=(year,month)=>month>=7?year:year-1;
+      const semesterFor=month=>(month>=7&&month<=10)?1:2;
+      const semesterMonths={1:[7,8,9,10],2:[11,12,1,2,3,4,5,6]};
+      const semesterLabels={1:'نیم‌سال اول',2:'نیم‌سال دوم'};
+      const studentGroups={};
+      rows.forEach(r=>{
+        const month=jalaliMonthIndex(r.exam_date);
+        if(!month)return;
+        const year=jalaliYearOf(r.exam_date);
+        if(!year)return;
+        const sem=semesterFor(month), academicYear=academicYearFor(year,month);
+        const key=[r.student_id,r.class_id,academicYear,sem].join('|');
+        (studentGroups[key]??={studentId:r.student_id,classId:r.class_id,academicYear,semester:sem,records:[]}).records.push({...r,_month:month,_score20:to20(r)});
+      });
+      const reportHtml=Object.values(studentGroups).sort((a,b)=>a.studentId.localeCompare(b.studentId)||a.academicYear-b.academicYear||a.semester-b.semester).map(group=>{
+        const list=group.records, sid=group.studentId, sem=group.semester;
+        const months=semesterMonths[sem];
+        const bySubject={};
+        list.forEach(r=>{const key=(r.subject||'بدون عنوان').trim();bySubject[key]??={};(bySubject[key][r._month]??=[]).push(r._score20);});
+        const monthAverage=(values)=>values&&values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
+        const fmt=v=>v===null||v===undefined?'—':v.toLocaleString('fa-IR',{minimumFractionDigits:0,maximumFractionDigits:2});
+        const subjects=Object.entries(bySubject).sort((a,b)=>a[0].localeCompare(b[0],'fa'));
+        const subjectRows=subjects.map(([subject,monthData])=>{
+          const monthVals={};months.forEach(m=>monthVals[m]=monthAverage(monthData[m]));
+          const continuous=sem===1?monthAverage([7,8,9].map(m=>monthVals[m]).filter(v=>v!==null)):null;
+          const semAvg=monthAverage(Object.values(monthVals).filter(v=>v!==null));
+          return {subject,monthVals,continuous,semAvg};
+        });
+        const allMonthly=subjectRows.flatMap(x=>Object.values(x.monthVals).filter(v=>v!==null));
+        const overall=monthAverage(allMonthly);
+        const reportTitle=sem===1?'کارنامه نیم‌سال اول':'کارنامه نیم‌سال دوم';
+        const monthHeaders=months.map(m=>`<th>${jalaliMonths[m-1]}</th>`).join('');
+        const extraHeader=sem===1?'<th>مستمر نوبت اول</th>':'<th>میانگین نیم‌سال دوم</th>';
+        const tableRows=subjectRows.map(item=>`<tr><td class="report-subject"><b>${escapeHtml(item.subject)}</b></td>${months.map(m=>`<td>${fmt(item.monthVals[m])}</td>`).join('')}<td class="report-summary-score">${fmt(sem===1?item.continuous:item.semAvg)}</td></tr>`).join('');
+        const monthNote=sem===1?'نمره مستمر نوبت اول از میانگین نمرات ماه‌های مهر، آبان و آذر محاسبه شده است.':'این کارنامه مستقل از نیم‌سال اول صادر شده و فقط نمرات نیم‌سال دوم را نمایش می‌دهد.';
+        const count= list.length;
+        const yearText=`${group.academicYear}–${group.academicYear+1}`;
+        return `<section class="report-card report-semester-card"><div class="report-head"><div><h3>${reportTitle}</h3><div class="report-meta">دانش‌آموز: <b>${escapeHtml(names[sid]||'—')}</b><br>کلاس: ${escapeHtml(cn[group.classId]||'—')} · سال تحصیلی: ${yearText}</div></div><div class="report-mark">▤</div></div><div class="report-stats"><div class="report-stat"><small>تعداد نمرات ثبت‌شده</small><strong>${count}</strong></div><div class="report-stat good"><small>میانگین ماهانه (از ۲۰)</small><strong>${fmt(overall)}</strong></div><div class="report-stat"><small>تعداد درس‌ها</small><strong>${subjects.length}</strong></div></div><div class="report-section-title">جدول ماهانه نمرات دروس · ${semesterLabels[sem]}</div><div class="report-month-note">${monthNote} نمرات هر ماه به مقیاس ۲۰ تبدیل و میانگین‌گیری شده‌اند.</div><div class="report-month-scroll"><table class="report-month-table"><thead><tr><th>نام درس</th>${monthHeaders}${extraHeader}</tr></thead><tbody>${tableRows||`<tr><td colspan="${months.length+2}">نمره‌ای ثبت نشده است.</td></tr>`}</tbody></table></div><div class="report-foot">وضعیت گزارش: ${overall===null?'هنوز نمره کافی ثبت نشده است':overall>=17?'عملکرد بسیار خوب':overall>=14?'عملکرد خوب':overall>=10?'نیازمند تقویت':'نیازمند پیگیری آموزشی'} · این گزارش بر اساس نمرات ثبت‌شده در سامانه تهیه شده است.</div><div class="report-actions no-print"><button type="button" class="report-pdf-btn" data-print-report>⬇ دریافت و چاپ PDF این کارنامه</button></div></section>`;
       }).join('');
-      setViewHtml(view,profile.role==='parent'?'کارنامه تحصیلی فرزندان':'کارنامه تحصیلی',reportHtml);
+      setViewHtml(view,profile.role==='parent'?'کارنامه تحصیلی فرزندان':'کارنامه تحصیلی',(profile.role==='admin'?adminManagementHtml:'')+(reportHtml||'<div class="empty">برای این دانش‌آموز هنوز نمره تاریخ‌دار ثبت نشده است.</div>'));
+      view.querySelectorAll('[data-print-report]').forEach(btn=>btn.addEventListener('click',()=>{
+        const card=btn.closest('.report-semester-card'); if(!card)return;
+        const printWindow=window.open('','_blank');
+        if(!printWindow){alert('برای دریافت PDF، اجازه باز شدن پنجره جدید را در مرورگر فعال کنید.');return;}
+        const printable=card.cloneNode(true); printable.querySelectorAll('.no-print').forEach(el=>el.remove());
+        printWindow.document.open();
+        printWindow.document.write(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>کارنامه تحصیلی</title><style>
+          @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#24384a;margin:0;direction:rtl;background:#fff}.report-card{border:1px solid #d5e0e9;border-radius:12px;overflow:hidden;width:100%;box-shadow:none}.report-head{padding:16px;background:#f3f7fb;border-bottom:2px solid #243b50;display:flex;justify-content:space-between;align-items:center}.report-head h3{margin:0 0 7px;font-size:18px}.report-meta{font-size:11px;line-height:2;color:#526579}.report-mark{display:none}.report-stats{display:flex;gap:10px;padding:10px;background:#f7f9fc}.report-stat{flex:1;border:1px solid #e1e8ef;border-radius:8px;padding:8px;text-align:center}.report-stat small{display:block;font-size:10px}.report-stat strong{font-size:17px;color:#17628a}.report-section-title{padding:12px 14px 6px;font-weight:bold}.report-month-note{padding:0 14px 10px;font-size:10px;line-height:1.8}.report-month-scroll{width:100%;overflow:visible;padding:0 10px 10px}.report-month-table{width:100%;min-width:0;border-collapse:collapse;table-layout:auto}.report-month-table th{background:#e9eff5;color:#40576b;padding:9px 6px;font-size:10px;border:1px solid #cbd6df;text-align:center}.report-month-table td{padding:9px 6px;text-align:center;border:1px solid #dce4eb;font-size:10px}.report-month-table .report-subject{text-align:right}.report-month-table .report-summary-score{font-weight:bold;color:#087b59;background:#eef8f3}.report-foot{padding:10px 14px;border-top:1px solid #e4eaf0;background:#fbfcfe;font-size:10px;line-height:1.8}.report-actions{display:none}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+          </style></head><body>${printable.outerHTML}<script>window.addEventListener('load',()=>{setTimeout(()=>window.print(),350)});window.addEventListener('afterprint',()=>window.close());<\/script></body></html>`);
+        printWindow.document.close();
+      }));
       if(profile.role==='admin') view.querySelectorAll('.grade-delete').forEach(btn=>btn.onclick=async()=>{if(!confirm('این نمره حذف شود؟'))return;const {error}=await client.from('school_grades').delete().eq('id',btn.dataset.id);if(error){alert('حذف نمره ناموفق بود: '+error.message);return;}renderGrades(view);});
     }catch(e){showDbError(view,'نمرات و کارنامه',e);}
   }
