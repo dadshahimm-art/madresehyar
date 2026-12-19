@@ -418,7 +418,7 @@ header small{color:#82909e;opacity:1}
       const classes=await getClassesForCurrent();
       if(!classes.length){$('toolLoadMsg').innerHTML='<span class="error">هنوز کلاسی به شما تخصیص داده نشده است.</span>';return;}
       const classOptions=classes.map(c=>`<option value="${c.id}">${escapeHtml(c.class_name)} · ${escapeHtml(c.grade_level||'')}</option>`).join('');
-      $('toolLoadMsg').outerHTML=`<form id="educationalToolForm"><div class="grid2"><div><label>کلاس</label><select id="toolClass" required><option value="">انتخاب کلاس</option>${classOptions}</select></div>${def.fields}</div><div class="form-actions"><button id="toolSaveBtn" type="submit">ذخیره ${def.title}</button></div><div id="toolMsg" aria-live="polite"></div></form><hr><h3>موارد ثبت‌شده شما</h3><div id="toolHistory" class="hint">در حال دریافت سوابق...</div>`;
+      $('toolLoadMsg').outerHTML=`<form id="educationalToolForm"><div class="grid2"><div><label>کلاس</label><select id="toolClass" required><option value="">انتخاب کلاس</option>${classOptions}</select></div>${def.fields}</div><div class="form-actions"><button id="toolSaveBtn" type="submit">ذخیره ${def.title}</button><button id="toolCancelEdit" type="button" class="secondary" hidden>لغو ویرایش</button></div><div id="toolMsg" aria-live="polite"></div></form><hr><h3>موارد ثبت‌شده شما</h3><div id="toolHistory" class="hint">در حال دریافت سوابق...</div>`;
       if(featureCode==='student_feedback'){
         $('toolClass').addEventListener('change',async()=>{
           const select=$('toolStudent');select.innerHTML='<option value="">در حال دریافت...</option>';
@@ -426,29 +426,47 @@ header small{color:#82909e;opacity:1}
           catch(e){select.innerHTML='<option value="">خطا در دریافت دانش‌آموزان</option>';msg($('toolMsg'),'دریافت فهرست دانش‌آموزان ناموفق بود: '+e.message);}
         });
       }
+      let editingRecordId=null;
       async function loadToolHistory(){
         const box=$('toolHistory');
         const {data,error}=await client.from('school_teacher_educational_tools').select('id,class_id,title,student_id,payload,created_at').eq('teacher_id',currentUser.id).eq('feature_code',featureCode).order('created_at',{ascending:false}).limit(30);
         if(error){box.innerHTML=`<span class="error">دریافت سوابق ناموفق بود: ${escapeHtml(error.message)}</span>`;return;}
         if(!data?.length){box.innerHTML='<div class="empty">هنوز موردی ثبت نشده است.</div>';return;}
         const names={};classes.forEach(c=>names[c.id]=c.class_name);
-        box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>عنوان</th><th>کلاس</th><th>تاریخ ثبت</th></tr></thead><tbody>${data.map(r=>`<tr><td>${escapeHtml(r.title)}</td><td>${escapeHtml(names[r.class_id]||'—')}</td><td>${new Date(r.created_at).toLocaleDateString('fa-IR')}</td></tr>`).join('')}</tbody></table></div>`;
+        box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>عنوان</th><th>کلاس</th><th>تاریخ ثبت</th><th>عملیات</th></tr></thead><tbody>${data.map(r=>`<tr><td>${escapeHtml(r.title)}</td><td>${escapeHtml(names[r.class_id]||'—')}</td><td>${new Date(r.created_at).toLocaleDateString('fa-IR')}</td><td><button type="button" class="secondary" data-edit-tool="${r.id}">ویرایش</button></td></tr>`).join('')}</tbody></table></div>`;
+        box.querySelectorAll('[data-edit-tool]').forEach(b=>b.onclick=async()=>{
+          const r=data.find(x=>x.id===b.dataset.editTool);if(!r)return;
+          editingRecordId=r.id;$('toolClass').value=r.class_id;$('toolTopic').value=r.title||'';
+          $('toolObjectives').value=r.payload?.objectives||'';$('toolBody').value=r.payload?.body||'';$('toolExtra').value=r.payload?.extra||'';
+          if(featureCode==='student_feedback'){
+            const st=$('toolStudent');st.innerHTML='<option value="">در حال دریافت...</option>';
+            try{const students=await getStudentsForClass(r.class_id);st.innerHTML='<option value="">انتخاب دانش‌آموز</option>'+students.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('');st.value=r.student_id||'';}catch(err){msg($('toolMsg'),'دریافت دانش‌آموزان ناموفق بود: '+err.message);}
+            if($('toolCategory'))$('toolCategory').value=r.payload?.category||'general';
+          }
+          $('toolSaveBtn').textContent='ذخیره ویرایش';$('toolCancelEdit').hidden=false;
+          msg($('toolMsg'),'در حال ویرایش مورد انتخاب‌شده هستید. پس از اصلاح، «ذخیره ویرایش» را بزنید.','hint');
+          $('educationalToolForm').scrollIntoView({behavior:'smooth',block:'start'});
+        });
       }
       $('educationalToolForm').onsubmit=async e=>{
-        e.preventDefault();const btn=$('toolSaveBtn');btn.disabled=true;btn.textContent='در حال ذخیره...';
+        e.preventDefault();const btn=$('toolSaveBtn');btn.disabled=true;btn.textContent=editingRecordId?'در حال ویرایش...':'در حال ذخیره...';
         const classId=$('toolClass').value,selectedClass=classes.find(c=>c.id===classId);
         const title=$('toolTopic').value.trim(),body=$('toolBody').value.trim();
-        if(!selectedClass?.school_id){btn.disabled=false;btn.textContent='ذخیره '+def.title;msg($('toolMsg'),'شناسه مدرسه کلاس دریافت نشد؛ با مدیر مدرسه تماس بگیرید.');return;}
+        if(!selectedClass?.school_id){btn.disabled=false;btn.textContent=editingRecordId?'ذخیره ویرایش':'ذخیره '+def.title;msg($('toolMsg'),'شناسه مدرسه کلاس دریافت نشد؛ با مدیر مدرسه تماس بگیرید.');return;}
         const payload={objectives:$('toolObjectives')?.value?.trim()||'',body,extra:$('toolExtra')?.value?.trim()||'',category:$('toolCategory')?.value||null};
         const row={school_id:selectedClass.school_id,class_id:classId,teacher_id:currentUser.id,feature_code:featureCode,title,payload,student_id:featureCode==='student_feedback'?($('toolStudent').value||null):null};
-        if(featureCode==='student_feedback'&&!row.student_id){btn.disabled=false;btn.textContent='ذخیره '+def.title;msg($('toolMsg'),'لطفاً دانش‌آموز را انتخاب کنید.');return;}
-        const {error}=await client.from('school_teacher_educational_tools').insert(row);
-        btn.disabled=false;btn.textContent='ذخیره '+def.title;
-        if(error){msg($('toolMsg'),'ذخیره ناموفق بود: '+error.message);return;}
-        msg($('toolMsg'),'با موفقیت ذخیره شد. استفاده از این قابلیت نیز برای امتیاز ماهانه ثبت گردید.','success');
-        $('educationalToolForm').reset();if(featureCode==='student_feedback')$('toolStudent').innerHTML='<option value="">ابتدا کلاس را انتخاب کنید</option>';
+        if(featureCode==='student_feedback'&&!row.student_id){btn.disabled=false;btn.textContent=editingRecordId?'ذخیره ویرایش':'ذخیره '+def.title;msg($('toolMsg'),'لطفاً دانش‌آموز را انتخاب کنید.');return;}
+        let error=null;
+        if(editingRecordId){const result=await client.from('school_teacher_educational_tools').update({school_id:row.school_id,class_id:row.class_id,title:row.title,payload:row.payload,student_id:row.student_id}).eq('id',editingRecordId).eq('teacher_id',currentUser.id).eq('feature_code',featureCode);error=result.error;}
+        else {const result=await client.from('school_teacher_educational_tools').insert(row);error=result.error;}
+        btn.disabled=false;btn.textContent=editingRecordId?'ذخیره ویرایش':'ذخیره '+def.title;
+        if(error){msg($('toolMsg'),(editingRecordId?'ویرایش':'ذخیره')+' ناموفق بود: '+error.message);return;}
+        const wasEditing=!!editingRecordId;editingRecordId=null;
+        msg($('toolMsg'),wasEditing?'تغییرات با موفقیت ذخیره شد.':'با موفقیت ذخیره شد. استفاده از این قابلیت نیز برای امتیاز ماهانه ثبت گردید.','success');
+        $('educationalToolForm').reset();$('toolCancelEdit').hidden=true;if(featureCode==='student_feedback')$('toolStudent').innerHTML='<option value="">ابتدا کلاس را انتخاب کنید</option>';
         await loadToolHistory();
       };
+      $('toolCancelEdit').onclick=()=>{editingRecordId=null;$('educationalToolForm').reset();$('toolCancelEdit').hidden=true;$('toolSaveBtn').textContent='ذخیره '+def.title;if(featureCode==='student_feedback')$('toolStudent').innerHTML='<option value="">ابتدا کلاس را انتخاب کنید</option>';msg($('toolMsg'),'ویرایش لغو شد.','hint');};
       await loadToolHistory();
     }catch(e){showDbError(view,def.title,e);}
   }
