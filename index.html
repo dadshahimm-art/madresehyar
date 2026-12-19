@@ -125,6 +125,34 @@ button.secondary{background:#e9f2f8;color:#155276}
 .report-semester-card{margin-bottom:22px}.report-month-note{padding:0 16px 12px;color:#657587;font-size:12px;line-height:1.9}.report-month-scroll{width:100%;overflow-x:auto;padding:0 12px 14px;-webkit-overflow-scrolling:touch}.report-month-table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;border:1px solid #e1e8ef;border-radius:12px;overflow:hidden}.report-month-table th{background:#e9eff5;color:#40576b;padding:13px 10px;font-size:12px;white-space:nowrap;text-align:center;border-bottom:1px solid #dce5ec}.report-month-table td{padding:14px 10px;text-align:center;border-bottom:1px solid #edf1f4;background:#fff;font-size:13px;white-space:nowrap}.report-month-table tbody tr:nth-child(even) td{background:#f9fbfd}.report-month-table tbody tr:last-child td{border-bottom:0}.report-month-table .report-subject{text-align:right;color:#263f54;white-space:normal;min-width:125px}.report-month-table .report-summary-score{font-weight:800;color:#087b59;background:#eef8f3}.report-month-table th:last-child{background:#dcefe7;color:#12694d}
 @media(max-width:600px){.report-month-scroll{padding:0 9px 12px}.report-month-table{min-width:640px}.report-month-table th{padding:11px 8px;font-size:11px}.report-month-table td{padding:12px 8px;font-size:12px}.report-month-note{font-size:11px;padding:0 13px 10px}}
 
+
+/* تم‌های نقش‌محور: سربرگ ثابت و سایر اجزا قابل شخصی‌سازی */
+:root{--role-header:#1976d2;--theme-primary:#2878c8;--theme-soft:#eaf3ff;--theme-bg:#f7f9fc;--theme-card:#fff;--theme-text:#263746;--theme-line:#e1e8ef}
+body[data-role]{background:var(--theme-bg)!important;color:var(--theme-text)}
+body[data-role] > header{background:var(--role-header)!important;color:#fff!important;border:0!important;box-shadow:0 5px 20px #10263820}
+body[data-role] > header small{color:#fff!important;opacity:.88}
+body[data-role] > header .header-tools button{background:#ffffff22!important;color:#fff!important;border:1px solid #ffffff55}
+body[data-role] .app-window-head{background:var(--role-header)!important}
+body[data-role] .panel,body[data-role] .stat,body[data-role] .module,body[data-role] .auth-card{background:var(--theme-card);border-color:var(--theme-line);color:var(--theme-text)}
+body[data-role] button:not(.secondary):not(.danger):not(.att-status):not(.theme-swatch){background:var(--theme-primary)}
+body[data-role] .sidebar button.active,body[data-role] .sidebar button:hover{background:var(--theme-soft);color:var(--theme-primary)}
+body[data-role] .drawer-brand{color:var(--theme-primary);border-bottom-color:var(--theme-line)}
+body[data-role] .brand-mark,body[data-role] .tile-icon{background:var(--theme-soft);color:var(--theme-primary);border-color:var(--theme-line)}
+body[data-role] .dashboard-hero{background:var(--theme-card);border-color:var(--theme-line);border-right-color:var(--theme-primary)}
+body[data-role] .dashboard-hero h3,body[data-role] .stat b{color:var(--theme-primary)}
+body[data-role] .dashboard-tile{background:var(--theme-card);border-color:var(--theme-line);color:var(--theme-text)}
+body[data-role] .dashboard-tile:before{background:var(--theme-primary)}
+body[data-role] .dashboard-tile b{color:var(--theme-text)}
+body[data-role] th{background:var(--theme-soft);color:var(--theme-text)}
+body[data-role] input,body[data-role] select,body[data-role] textarea{background:var(--theme-card);color:var(--theme-text);border-color:var(--theme-line)}
+body[data-theme-mode="dark"] .hint,body[data-theme-mode="dark"] .drawer-brand small{color:#b7c4d2}
+body[data-theme-mode="dark"] .dashboard-tile,body[data-theme-mode="dark"] .report-month-table td{background:#243244;color:#edf2f7}
+.theme-settings{max-width:760px}
+.theme-header-preview{border-radius:14px;color:#fff;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;margin:16px 0}
+.theme-swatch-row{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.theme-swatch{width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #aab6c2;padding:0}
+.theme-swatch:focus{outline:3px solid var(--theme-primary);outline-offset:3px}
+
 </style>
 </head>
 <body>
@@ -192,13 +220,13 @@ button.secondary{background:#e9f2f8;color:#155276}
     <div id="windowBody" class="app-window-body"></div>
   </section>
 </div>
-<div class="footer">مدرسه‌یار · نسخه <span id="footerVersion">1.4.2</span> · سامانه متصل به آریانت</div>
+<div class="footer">مدرسه‌یار · نسخه <span id="footerVersion">1.4.3</span> · سامانه متصل به آریانت</div>
 </main>
 
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.4.2';
+  const APP_VERSION = '1.4.3';
   const $ = id => document.getElementById(id);
   let client = null, currentUser = null, profile = null, activeView = 'home';
   const roleNames = {super_admin:'مدیر کل سامانه',admin:'مدیر مدرسه',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'};
@@ -381,21 +409,78 @@ button.secondary{background:#e9f2f8;color:#155276}
     $('welcomeTitle').textContent='سلام '+(profile.full_name||'کاربر مدرسه‌یار');
     $('welcomeSub').textContent=profile.role==='super_admin'?'مدیریت مرکزی مدارس و کاربران سامانه':'به سامانه مدیریت مدرسه خوش آمدید.';
     $('roleBadge').textContent=roleNames[profile.role]||profile.role;
+    applyUserTheme();
     activeView='home';
     renderApp();
   }
 
   const menus={
-    super_admin:[['home','نمای کلی'],['schools','مدیریت مدارس'],['approvals','درخواست‌های ثبت‌نام'],['users','کاربران سامانه'],['finance','مدیریت مالی و اشتراک‌ها']],
-    admin:[['home','نمای کلی'],['approvals','درخواست‌های ثبت‌نام'],['users','مدیریت کاربران'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['reports','گزارش‌ها'],['meetings','برنامه جلسات'],['settings','تنظیمات']],
-    teacher:[['home','نمای کلی'],['classes','کلاس‌های من'],['grades','ثبت نمره'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['lesson_plan','طرح درس'],['educational_content','محتوای آموزشی'],['question_bank','بانک سؤال'],['student_feedback','بازخورد دانش‌آموز'],['meetings','برنامه جلسات'],['messages','پیام‌رسان']],
-    student:[['home','نمای کلی'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان']],
-    parent:[['home','نمای کلی'],['children','فرزندان من'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['messages','پیام‌رسان']]
+    super_admin:[['home','نمای کلی'],['schools','مدیریت مدارس'],['approvals','درخواست‌های ثبت‌نام'],['users','کاربران سامانه'],['finance','مدیریت مالی و اشتراک‌ها'],['settings','تغییر تم و ظاهر']],
+    admin:[['home','نمای کلی'],['approvals','درخواست‌های ثبت‌نام'],['users','مدیریت کاربران'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['reports','گزارش‌ها'],['meetings','برنامه جلسات'],['settings','تغییر تم و ظاهر']],
+    teacher:[['home','نمای کلی'],['classes','کلاس‌های من'],['grades','ثبت نمره'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['lesson_plan','طرح درس'],['educational_content','محتوای آموزشی'],['question_bank','بانک سؤال'],['student_feedback','بازخورد دانش‌آموز'],['meetings','برنامه جلسات'],['messages','پیام‌رسان'],['settings','تغییر تم و ظاهر']],
+    student:[['home','نمای کلی'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['settings','تغییر تم و ظاهر']],
+    parent:[['home','نمای کلی'],['children','فرزندان من'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['messages','پیام‌رسان'],['settings','تغییر تم و ظاهر']]
   };
   function showAppWindow(title){
     $('appWindowTitle').textContent=title;
     $('windowBody').appendChild($('dashboardView'));
     $('appWindowOverlay').classList.add('open');$('appWindowOverlay').setAttribute('aria-hidden','false');
+  }
+
+  const roleHeaderColors={super_admin:'#1976d2',admin:'#269653',teacher:'#e58a24',student:'#8754c7',parent:'#895b3c'};
+  const themePalettes={
+    blue:{label:'آبی',primary:'#2878c8',soft:'#eaf3ff'},
+    green:{label:'سبز',primary:'#269653',soft:'#eaf7ef'},
+    orange:{label:'نارنجی',primary:'#df8421',soft:'#fff3e5'},
+    purple:{label:'بنفش',primary:'#8754c7',soft:'#f3edfc'},
+    brown:{label:'قهوه‌ای',primary:'#895b3c',soft:'#f5eee9'},
+    teal:{label:'فیروزه‌ای',primary:'#159b91',soft:'#e7f7f5'},
+    red:{label:'قرمز',primary:'#c74646',soft:'#fff0f0'}
+  };
+  function themeStorageKey(){return 'madresehyar_theme_'+(currentUser?.id||profile?.user_id||profile?.role||'guest');}
+  function applyUserTheme(){
+    if(!profile)return;
+    const roleColor=roleHeaderColors[profile.role]||roleHeaderColors.student;
+    let saved={};try{saved=JSON.parse(localStorage.getItem(themeStorageKey())||'{}')}catch(_){}
+    const palette=themePalettes[saved.palette]||themePalettes.blue;
+    const mode=saved.mode||'light';
+    const root=document.documentElement;
+    root.style.setProperty('--role-header',roleColor);
+    root.style.setProperty('--theme-primary',palette.primary);
+    root.style.setProperty('--theme-soft',palette.soft);
+    root.style.setProperty('--theme-bg',mode==='dark'?'#182331':mode==='soft'?'#f0f3f8':'#f7f9fc');
+    root.style.setProperty('--theme-card',mode==='dark'?'#243244':'#ffffff');
+    root.style.setProperty('--theme-text',mode==='dark'?'#edf2f7':'#263746');
+    root.style.setProperty('--theme-line',mode==='dark'?'#3b4b5d':'#e1e8ef');
+    root.style.setProperty('--card',mode==='dark'?'#243244':'#ffffff');
+    root.style.setProperty('--bg',mode==='dark'?'#182331':mode==='soft'?'#f0f3f8':'#f7f9fc');
+    root.style.setProperty('--text',mode==='dark'?'#edf2f7':'#263746');
+    root.style.setProperty('--line',mode==='dark'?'#3b4b5d':'#e1e8ef');
+    root.style.setProperty('--blue',palette.primary);
+    root.style.setProperty('--navy',palette.primary);
+    document.body.dataset.role=profile.role;
+    document.body.dataset.themeMode=mode;
+    const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=roleColor;
+  }
+  function saveUserTheme(palette,mode){
+    const key=themeStorageKey();
+    let old={};try{old=JSON.parse(localStorage.getItem(key)||'{}')}catch(_){}
+    localStorage.setItem(key,JSON.stringify({palette:palette||old.palette||'blue',mode:mode||old.mode||'light'}));
+    applyUserTheme();
+  }
+  function renderThemeSettings(view){
+    let saved={};try{saved=JSON.parse(localStorage.getItem(themeStorageKey())||'{}')}catch(_){}
+    const palette=saved.palette||'blue',mode=saved.mode||'light';
+    view.innerHTML=`<div class="panel theme-settings"><div class="section-title"><h3>تنظیمات ظاهری و تغییر تم</h3><span class="badge active">ویژه ${escapeHtml(roleNames[profile.role]||'کاربر')}</span></div>
+      <div class="notice">رنگ سربرگ پنل شما اختصاصی و ثابت است و با تغییر تم عوض نمی‌شود. انتخاب‌های زیر فقط روی بخش‌های دیگر پنل اثر می‌گذارند.</div>
+      <div class="theme-header-preview" style="background:${roleHeaderColors[profile.role]||roleHeaderColors.student}"><b>پیش‌نمایش سربرگ پنل</b><span>${escapeHtml(roleNames[profile.role]||'')}</span></div>
+      <div class="grid2"><div><label for="themePalette">رنگ اصلی بخش‌های پنل</label><select id="themePalette">${Object.entries(themePalettes).map(([k,v])=>`<option value="${k}" ${palette===k?'selected':''}>${v.label}</option>`).join('')}</select></div>
+      <div><label for="themeMode">حالت پس‌زمینه</label><select id="themeMode"><option value="light" ${mode==='light'?'selected':''}>روشن</option><option value="soft" ${mode==='soft'?'selected':''}>ملایم</option><option value="dark" ${mode==='dark'?'selected':''}>تیره</option></select></div></div>
+      <div class="theme-swatch-row">${Object.entries(themePalettes).map(([k,v])=>`<button type="button" class="theme-swatch" data-palette="${k}" title="${v.label}" aria-label="انتخاب تم ${v.label}" style="background:${v.primary}"></button>`).join('')}</div>
+      <p class="hint">تنظیمات این پنل فقط برای حساب کاربری شما ذخیره می‌شود و روی پنل سایر نقش‌ها یا کاربران تأثیری ندارد.</p><div id="themeSavedMsg" class="success" aria-live="polite">تم انتخابی به‌صورت خودکار ذخیره می‌شود.</div></div>`;
+    const apply=()=>{saveUserTheme($('themePalette').value,$('themeMode').value);$('themeSavedMsg').textContent='تنظیمات ظاهری ذخیره شد.';};
+    $('themePalette').onchange=apply;$('themeMode').onchange=apply;
+    view.querySelectorAll('[data-palette]').forEach(b=>b.onclick=()=>{$('themePalette').value=b.dataset.palette;apply();});
   }
   function closeAppWindow(){
     $('appWindowOverlay').classList.remove('open');$('appWindowOverlay').setAttribute('aria-hidden','true');
@@ -429,6 +514,7 @@ button.secondary{background:#e9f2f8;color:#155276}
   function renderView(){
     const view=$('dashboardView');
     if(activeView==='profile'){renderProfile(view);return;}
+    if(activeView==='settings'){renderThemeSettings(view);return;}
     if(activeView==='schools' && profile.role==='super_admin'){renderSchools(view);return;}
     if(activeView==='finance' && profile.role==='super_admin'){renderFinance(view);return;}
     if(activeView==='approvals' && ['admin','super_admin'].includes(profile.role)){renderApprovals(view);return;}
@@ -439,7 +525,7 @@ button.secondary{background:#e9f2f8;color:#155276}
     if(activeView==='meetings' && ['admin','teacher'].includes(profile.role)){renderMeetings(view);return;}
     if(['lesson_plan','educational_content','question_bank','student_feedback'].includes(activeView) && profile.role==='teacher'){renderTeacherEducationalTool(view,activeView);return;}
     if(activeView==='classes' && profile.role==='teacher'){renderTeacherClasses(view);return;}
-    const labels={home:'نمای کلی',schools:'مدیریت مدارس',finance:'مدیریت مالی و اشتراک‌ها',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',meetings:'برنامه جلسات',homework:'تکالیف و آزمون‌ها',lesson_plan:'طرح درس',educational_content:'محتوای آموزشی',question_bank:'بانک سؤال',student_feedback:'بازخورد دانش‌آموز',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
+    const labels={home:'نمای کلی',schools:'مدیریت مدارس',finance:'مدیریت مالی و اشتراک‌ها',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',meetings:'برنامه جلسات',homework:'تکالیف و آزمون‌ها',lesson_plan:'طرح درس',educational_content:'محتوای آموزشی',question_bank:'بانک سؤال',student_feedback:'بازخورد دانش‌آموز',settings:'تغییر تم و ظاهر',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
     const title=(menus[profile.role]||menus.student).find(x=>x[0]===activeView)?.[1]||labels[activeView]||'بخش سامانه';
     let cards=[];
     if(profile.role==='super_admin') cards=[['مدیریت مدارس','ایجاد و مشاهده مدارس ثبت‌شده در سامانه'],['امنیت و دسترسی','تشخیص سطح دسترسی مدیر کل از پایگاه داده']];
