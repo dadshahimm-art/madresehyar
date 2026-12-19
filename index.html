@@ -137,7 +137,7 @@ header small{color:#82909e;opacity:1}
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.4.1';
   const $ = id => document.getElementById(id);
   let client = null, currentUser = null, profile = null, activeView = 'home';
   const roleNames = {super_admin:'مدیر کل سامانه',admin:'مدیر مدرسه',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'};
@@ -499,7 +499,7 @@ header small{color:#82909e;opacity:1}
       const {data:links,error}=await client.from('school_class_teachers').select('class_id').eq('teacher_id',currentUser.id);
       if(error) throw error;
       const ids=(links||[]).map(x=>x.class_id); if(!ids.length)return [];
-      const {data,error:e}=await client.from('school_classes').select('id,class_name,grade_level,school_year').in('id',ids).order('class_name');
+      const {data,error:e}=await client.from('school_classes').select('id,class_name,grade_level,school_year,school_id').in('id',ids).order('class_name');
       if(e) throw e; return data||[];
     }
     const {data,error}=await client.from('school_classes').select('id,class_name,grade_level,school_year,school_id').order('class_name');
