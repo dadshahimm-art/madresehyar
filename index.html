@@ -137,7 +137,7 @@ header small{color:#82909e;opacity:1}
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.4.0';
   const $ = id => document.getElementById(id);
   let client = null, currentUser = null, profile = null, activeView = 'home';
   const roleNames = {super_admin:'مدیر کل سامانه',admin:'مدیر مدرسه',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'};
@@ -327,7 +327,7 @@ header small{color:#82909e;opacity:1}
   const menus={
     super_admin:[['home','نمای کلی'],['schools','مدیریت مدارس'],['approvals','درخواست‌های ثبت‌نام'],['users','کاربران سامانه'],['finance','مدیریت مالی و اشتراک‌ها']],
     admin:[['home','نمای کلی'],['approvals','درخواست‌های ثبت‌نام'],['users','مدیریت کاربران'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['reports','گزارش‌ها'],['settings','تنظیمات']],
-    teacher:[['home','نمای کلی'],['classes','کلاس‌های من'],['grades','ثبت نمره'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان']],
+    teacher:[['home','نمای کلی'],['classes','کلاس‌های من'],['grades','ثبت نمره'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['lesson_plan','طرح درس'],['educational_content','محتوای آموزشی'],['question_bank','بانک سؤال'],['student_feedback','بازخورد دانش‌آموز'],['messages','پیام‌رسان']],
     student:[['home','نمای کلی'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان']],
     parent:[['home','نمای کلی'],['children','فرزندان من'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['messages','پیام‌رسان']]
   };
@@ -375,8 +375,9 @@ header small{color:#82909e;opacity:1}
     if(activeView==='grades'){renderGrades(view);return;}
     if(activeView==='timetable'){renderTimetable(view);return;}
     if(activeView==='attendance'){renderAttendance(view);return;}
+    if(['lesson_plan','educational_content','question_bank','student_feedback'].includes(activeView) && profile.role==='teacher'){renderTeacherEducationalTool(view,activeView);return;}
     if(activeView==='classes' && profile.role==='teacher'){renderTeacherClasses(view);return;}
-    const labels={home:'نمای کلی',schools:'مدیریت مدارس',finance:'مدیریت مالی و اشتراک‌ها',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',homework:'تکالیف و آزمون‌ها',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
+    const labels={home:'نمای کلی',schools:'مدیریت مدارس',finance:'مدیریت مالی و اشتراک‌ها',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',homework:'تکالیف و آزمون‌ها',lesson_plan:'طرح درس',educational_content:'محتوای آموزشی',question_bank:'بانک سؤال',student_feedback:'بازخورد دانش‌آموز',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
     const title=(menus[profile.role]||menus.student).find(x=>x[0]===activeView)?.[1]||labels[activeView]||'بخش سامانه';
     let cards=[];
     if(profile.role==='super_admin') cards=[['مدیریت مدارس','ایجاد و مشاهده مدارس ثبت‌شده در سامانه'],['امنیت و دسترسی','تشخیص سطح دسترسی مدیر کل از پایگاه داده']];
@@ -386,7 +387,7 @@ header small{color:#82909e;opacity:1}
     if(profile.role==='parent') cards=[['وضعیت فرزند','مشاهده عملکرد تحصیلی فرزندان'],['کارنامه','نمرات و گزارش آموزشی'],['اطلاع‌رسانی','پیام‌ها و هشدارهای مدرسه']];
     if(activeView==='home'){
       const tileSets={
-        teacher:[['کاربرگ','▤','homework'],['ثبت نمرات','▣','grades'],['حضور و غیاب','☑','attendance'],['آزمون و فرم','▧','homework'],['تشویق و تنبیه','★','messages'],['تکالیف','☷','homework'],['طراحی سؤال با هوش مصنوعی','✦','homework'],['کلاس تابستانه','☼','timetable'],['پیام‌های اولیا','✉','messages'],['دستیار هوشمند','♙','messages'],['کلاس آنلاین','▣','timetable']],
+        teacher:[['ثبت نمرات','▣','grades'],['حضور و غیاب','☑','attendance'],['تکالیف و آزمون‌ها','☷','homework'],['طرح درس','▤','lesson_plan'],['محتوای آموزشی','▧','educational_content'],['بانک سؤال','✎','question_bank'],['بازخورد دانش‌آموز','★','student_feedback'],['برنامه هفتگی','▦','timetable']],
         admin:[['مدیریت کاربران','▤','users'],['درخواست‌های ثبت‌نام','✓','approvals'],['ثبت نمرات','▣','grades'],['حضور و غیاب','☑','attendance'],['برنامه هفتگی','▦','timetable'],['تکالیف و آزمون‌ها','☷','homework'],['پیام‌رسان','✉','messages'],['گزارش‌ها','▥','reports']],
         super_admin:[['مدیریت مدارس','▦','schools'],['درخواست‌های ثبت‌نام','✓','approvals'],['کاربران سامانه','♙','users'],['مدیریت مالی و اشتراک‌ها','＄','finance']],
         student:[['نمرات و کارنامه','▣','grades'],['حضور و غیاب','☑','attendance'],['برنامه هفتگی','▦','timetable'],['تکالیف و آزمون‌ها','☷','homework'],['پیام‌ها','✉','messages']],
@@ -401,6 +402,55 @@ header small{color:#82909e;opacity:1}
       return;
     }
     view.innerHTML=`<div class="panel"><h3>${title}</h3><p class="hint">برای مشاهده امکانات این بخش از گزینه‌های پنل استفاده کنید.</p></div>${moduleCards(cards)}`;
+  }
+
+  async function renderTeacherEducationalTool(view,featureCode){
+    const definitions={
+      lesson_plan:{title:'طرح درس',description:'طرح درس خود را برای یک کلاس ثبت کنید.',fields:`<div><label>موضوع / عنوان درس</label><input id="toolTopic" required maxlength="180" placeholder="مثلاً آموزش مبحث ژنتیک"></div><div><label>اهداف آموزشی</label><textarea id="toolObjectives" rows="3" required placeholder="اهداف یادگیری این جلسه"></textarea></div><div><label>مراحل تدریس و فعالیت‌ها</label><textarea id="toolBody" rows="5" required placeholder="مراحل شروع، ارائه، فعالیت دانش‌آموزان و جمع‌بندی"></textarea></div><div><label>ارزشیابی و تکلیف</label><textarea id="toolExtra" rows="3" placeholder="روش ارزشیابی یا تکلیف جلسه"></textarea></div>`},
+      educational_content:{title:'محتوای آموزشی',description:'جزوه، خلاصه درس یا محتوای کمک‌آموزشی را ثبت کنید.',fields:`<div><label>عنوان محتوا</label><input id="toolTopic" required maxlength="180"></div><div><label>توضیح کوتاه</label><textarea id="toolObjectives" rows="2" placeholder="توضیح درباره محتوای آموزشی"></textarea></div><div><label>متن محتوا</label><textarea id="toolBody" rows="7" required placeholder="متن درس، نکات کلیدی یا راهنمای یادگیری"></textarea></div><div><label>منبع یا توضیح تکمیلی</label><textarea id="toolExtra" rows="2"></textarea></div>`},
+      question_bank:{title:'بانک سؤال',description:'سؤال‌های آموزشی را برای کلاس ذخیره کنید؛ هر سؤال را در یک خط بنویسید.',fields:`<div><label>عنوان مجموعه سؤال</label><input id="toolTopic" required maxlength="180" placeholder="مثلاً آزمون فصل دوم"></div><div><label>مبحث / هدف</label><textarea id="toolObjectives" rows="2" placeholder="مبحث یا سطح دشواری"></textarea></div><div><label>سؤال‌ها</label><textarea id="toolBody" rows="8" required placeholder="سؤال اول\nسؤال دوم\nسؤال سوم"></textarea></div><div><label>پاسخ‌نامه یا توضیحات</label><textarea id="toolExtra" rows="4"></textarea></div>`},
+      student_feedback:{title:'بازخورد دانش‌آموز',description:'بازخورد سازنده و محرمانه آموزشی را برای یکی از دانش‌آموزان کلاس ثبت کنید.',fields:`<div><label>دانش‌آموز</label><select id="toolStudent" required><option value="">ابتدا کلاس را انتخاب کنید</option></select></div><div><label>زمینه بازخورد</label><select id="toolCategory"><option value="progress">پیشرفت تحصیلی</option><option value="participation">مشارکت کلاسی</option><option value="needs_support">نیازمند حمایت</option><option value="strength">نقطه قوت</option><option value="general">عمومی</option></select></div><div><label>عنوان بازخورد</label><input id="toolTopic" required maxlength="180" placeholder="عنوان کوتاه"></div><div><label>متن بازخورد و پیشنهاد بهبود</label><textarea id="toolBody" rows="6" required placeholder="بازخورد دقیق، محترمانه و قابل اقدام"></textarea></div><div><label>گام پیشنهادی بعدی</label><textarea id="toolExtra" rows="3"></textarea></div>`}
+    };
+    const def=definitions[featureCode];
+    if(!def){setViewHtml(view,'قابلیت آموزشی','<p class="error">کد قابلیت معتبر نیست.</p>');return;}
+    setViewHtml(view,def.title,`<p class="hint">${def.description}</p><p class="hint">ثبت موفق این محتوا، استفاده از قابلیت را برای امتیاز ماهانه دبیر ثبت می‌کند. هر قابلیت در هر ماه فقط یک بار امتیاز دارد.</p><div id="toolLoadMsg" class="hint">در حال دریافت کلاس‌ها...</div>`);
+    try{
+      const classes=await getClassesForCurrent();
+      if(!classes.length){$('toolLoadMsg').innerHTML='<span class="error">هنوز کلاسی به شما تخصیص داده نشده است.</span>';return;}
+      const classOptions=classes.map(c=>`<option value="${c.id}">${escapeHtml(c.class_name)} · ${escapeHtml(c.grade_level||'')}</option>`).join('');
+      $('toolLoadMsg').outerHTML=`<form id="educationalToolForm"><div class="grid2"><div><label>کلاس</label><select id="toolClass" required><option value="">انتخاب کلاس</option>${classOptions}</select></div>${def.fields}</div><div class="form-actions"><button id="toolSaveBtn" type="submit">ذخیره ${def.title}</button></div><div id="toolMsg" aria-live="polite"></div></form><hr><h3>موارد ثبت‌شده شما</h3><div id="toolHistory" class="hint">در حال دریافت سوابق...</div>`;
+      if(featureCode==='student_feedback'){
+        $('toolClass').addEventListener('change',async()=>{
+          const select=$('toolStudent');select.innerHTML='<option value="">در حال دریافت...</option>';
+          try{const students=await getStudentsForClass($('toolClass').value);select.innerHTML='<option value="">انتخاب دانش‌آموز</option>'+students.map(st=>`<option value="${st.id}">${escapeHtml(st.name)}</option>`).join('');}
+          catch(e){select.innerHTML='<option value="">خطا در دریافت دانش‌آموزان</option>';msg($('toolMsg'),'دریافت فهرست دانش‌آموزان ناموفق بود: '+e.message);}
+        });
+      }
+      async function loadToolHistory(){
+        const box=$('toolHistory');
+        const {data,error}=await client.from('school_teacher_educational_tools').select('id,class_id,title,student_id,payload,created_at').eq('teacher_id',currentUser.id).eq('feature_code',featureCode).order('created_at',{ascending:false}).limit(30);
+        if(error){box.innerHTML=`<span class="error">دریافت سوابق ناموفق بود: ${escapeHtml(error.message)}</span>`;return;}
+        if(!data?.length){box.innerHTML='<div class="empty">هنوز موردی ثبت نشده است.</div>';return;}
+        const names={};classes.forEach(c=>names[c.id]=c.class_name);
+        box.innerHTML=`<div class="table-wrap"><table><thead><tr><th>عنوان</th><th>کلاس</th><th>تاریخ ثبت</th></tr></thead><tbody>${data.map(r=>`<tr><td>${escapeHtml(r.title)}</td><td>${escapeHtml(names[r.class_id]||'—')}</td><td>${new Date(r.created_at).toLocaleDateString('fa-IR')}</td></tr>`).join('')}</tbody></table></div>`;
+      }
+      $('educationalToolForm').onsubmit=async e=>{
+        e.preventDefault();const btn=$('toolSaveBtn');btn.disabled=true;btn.textContent='در حال ذخیره...';
+        const classId=$('toolClass').value,selectedClass=classes.find(c=>c.id===classId);
+        const title=$('toolTopic').value.trim(),body=$('toolBody').value.trim();
+        if(!selectedClass?.school_id){btn.disabled=false;btn.textContent='ذخیره '+def.title;msg($('toolMsg'),'شناسه مدرسه کلاس دریافت نشد؛ با مدیر مدرسه تماس بگیرید.');return;}
+        const payload={objectives:$('toolObjectives')?.value?.trim()||'',body,extra:$('toolExtra')?.value?.trim()||'',category:$('toolCategory')?.value||null};
+        const row={school_id:selectedClass.school_id,class_id:classId,teacher_id:currentUser.id,feature_code:featureCode,title,payload,student_id:featureCode==='student_feedback'?($('toolStudent').value||null):null};
+        if(featureCode==='student_feedback'&&!row.student_id){btn.disabled=false;btn.textContent='ذخیره '+def.title;msg($('toolMsg'),'لطفاً دانش‌آموز را انتخاب کنید.');return;}
+        const {error}=await client.from('school_teacher_educational_tools').insert(row);
+        btn.disabled=false;btn.textContent='ذخیره '+def.title;
+        if(error){msg($('toolMsg'),'ذخیره ناموفق بود: '+error.message);return;}
+        msg($('toolMsg'),'با موفقیت ذخیره شد. استفاده از این قابلیت نیز برای امتیاز ماهانه ثبت گردید.','success');
+        $('educationalToolForm').reset();if(featureCode==='student_feedback')$('toolStudent').innerHTML='<option value="">ابتدا کلاس را انتخاب کنید</option>';
+        await loadToolHistory();
+      };
+      await loadToolHistory();
+    }catch(e){showDbError(view,def.title,e);}
   }
 
   function renderProfile(view){
@@ -452,7 +502,7 @@ header small{color:#82909e;opacity:1}
       const {data,error:e}=await client.from('school_classes').select('id,class_name,grade_level,school_year').in('id',ids).order('class_name');
       if(e) throw e; return data||[];
     }
-    const {data,error}=await client.from('school_classes').select('id,class_name,grade_level,school_year').order('class_name');
+    const {data,error}=await client.from('school_classes').select('id,class_name,grade_level,school_year,school_id').order('class_name');
     if(error) throw error; return data||[];
   }
   async function getStudentsForClass(classId){
