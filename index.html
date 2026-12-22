@@ -554,6 +554,145 @@ body[data-theme-mode="dark"] .dashboard-tile,body[data-theme-mode="dark"] .repor
   }
   function statCards(items){return `<div class="stats">${items.map(([l,v])=>`<div class="stat"><span class="hint">${l}</span><b>${v}</b></div>`).join('')}</div>`;}
   function moduleCards(items){return `<div class="module-grid">${items.map(([title,desc])=>`<div class="module"><h4>${title}</h4><div class="hint">${desc}</div></div>`).join('')}</div>`;}
+  async function getMessagingContext(){
+    const schoolId=profile.school_id;
+    if(!schoolId) throw new Error('برای این حساب، شناسه مدرسه ثبت نشده است.');
+    const role=profile.role;
+    const adminResult=await client.from('user_profiles').select('user_id,full_name,username,role').eq('school_id',schoolId).eq('role','admin');
+    if(adminResult.error) throw adminResult.error;
+    const admins=(adminResult.data||[]).filter(x=>x.user_id!==currentUser.id);
+    let classIds=[],teacherIds=[],studentIds=[];
+    if(role==='teacher'){
+      const links=await client.from('school_class_teachers').select('class_id').eq('teacher_id',currentUser.id);
+      if(links.error) throw links.error;
+      classIds=[...new Set((links.data||[]).map(x=>x.class_id))];
+      if(classIds.length){
+        const rows=await client.from('school_class_students').select('student_id').in('class_id',classIds);
+        if(rows.error) throw rows.error;
+        studentIds=[...new Set((rows.data||[]).map(x=>x.student_id))];
+      }
+    }else if(role==='student'){
+      const links=await client.from('school_class_students').select('class_id').eq('student_id',currentUser.id);
+      if(links.error) throw links.error;
+      classIds=[...new Set((links.data||[]).map(x=>x.class_id))];
+      if(classIds.length){
+        const rows=await client.from('school_class_teachers').select('teacher_id').in('class_id',classIds);
+        if(rows.error) throw rows.error;
+        teacherIds=[...new Set((rows.data||[]).map(x=>x.teacher_id))];
+      }
+    }else if(role==='parent'){
+      const links=await client.from('school_guardians').select('student_id').eq('parent_id',currentUser.id).eq('school_id',schoolId);
+      if(links.error) throw links.error;
+      const childIds=[...new Set((links.data||[]).map(x=>x.student_id))];
+      if(childIds.length){
+        const memberships=await client.from('school_class_students').select('class_id').in('student_id',childIds);
+        if(memberships.error) throw memberships.error;
+        classIds=[...new Set((memberships.data||[]).map(x=>x.class_id))];
+        if(classIds.length){
+          const teachers=await client.from('school_class_teachers').select('teacher_id').in('class_id',classIds);
+          if(teachers.error) throw teachers.error;
+          teacherIds=[...new Set((teachers.data||[]).map(x=>x.teacher_id))];
+        }
+      }
+    }
+    const allowedIds=role==='admin'?null:[...new Set([...admins.map(x=>x.user_id),...teacherIds,...(role==='teacher'?studentIds:[])])].filter(x=>x!==currentUser.id);
+    let people=[];
+    if(role==='admin'){
+      const result=await client.from('user_profiles').select('user_id,full_name,username,role').eq('school_id',schoolId).neq('user_id',currentUser.id).order('full_name');
+      if(result.error) throw result.error;
+      people=result.data||[];
+    }else if(allowedIds?.length){
+      const result=await client.from('user_profiles').select('user_id,full_name,username,role').in('user_id',allowedIds).eq('school_id',schoolId).order('full_name');
+      if(result.error) throw result.error;
+      people=result.data||[];
+    }
+    let classes=[];
+    if(role==='admin'){
+      const result=await client.from('school_classes').select('id,class_name,grade_level').eq('school_id',schoolId).order('class_name');
+      if(result.error) throw result.error;
+      classes=result.data||[];
+    }else if(role==='teacher' && classIds.length){
+      const result=await client.from('school_classes').select('id,class_name,grade_level').in('id',classIds).order('class_name');
+      if(result.error) throw result.error;
+      classes=result.data||[];
+    }
+    return {people,classes,schoolId};
+  }
+
+  async function renderMessages(view){
+    setViewHtml(view,'پیام‌رسان','<p class="hint">در حال دریافت پیام‌ها...</p>');
+    try{
+      if(!['admin','teacher','student','parent'].includes(profile.role)){
+        setViewHtml(view,'پیام‌رسان','<div class="empty">برای این نقش دسترسی پیام‌رسان تعریف نشده است.</div>');return;
+      }
+      const ctx=await getMessagingContext();
+      const [inboxResult,sentResult]=await Promise.all([
+        client.from('school_message_recipients').select('id,message_id,read_at,created_at').eq('recipient_id',currentUser.id).order('created_at',{ascending:false}).limit(100),
+        client.from('school_messages').select('id,sender_id,message_type,subject,body,class_id,created_at').eq('school_id',ctx.schoolId).eq('sender_id',currentUser.id).order('created_at',{ascending:false}).limit(100)
+      ]);
+      if(inboxResult.error) throw inboxResult.error;
+      if(sentResult.error) throw sentResult.error;
+      const inboxLinks=inboxResult.data||[], inboxIds=[...new Set(inboxLinks.map(x=>x.message_id))];
+      let inbox=[];
+      if(inboxIds.length){
+        const result=await client.from('school_messages').select('id,sender_id,message_type,subject,body,class_id,created_at').eq('school_id',ctx.schoolId).in('id',inboxIds).order('created_at',{ascending:false});
+        if(result.error) throw result.error;
+        inbox=result.data||[];
+      }
+      const allIds=[...new Set([...inbox.map(x=>x.sender_id),...(sentResult.data||[]).map(x=>x.sender_id)])];
+      let names={};
+      if(allIds.length){
+        const result=await client.from('user_profiles').select('user_id,full_name,username').in('user_id',allIds);
+        if(!result.error)(result.data||[]).forEach(x=>names[x.user_id]=x.full_name||x.username||'کاربر');
+      }
+      const linkByMessage={};inboxLinks.forEach(x=>linkByMessage[x.message_id]=x);
+      const dateLabel=v=>v?new Date(v).toLocaleString('fa-IR'):'—';
+      const typeLabel={private:'خصوصی',group:'گروهی',class:'کلاسی',school:'اطلاعیه مدرسه'};
+      const inboxHtml=inbox.length?inbox.map(m=>{const link=linkByMessage[m.id];return `<article class="panel" style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${escapeHtml(m.subject||'بدون موضوع')}</b><small>${dateLabel(m.created_at)}</small></div><p class="hint">فرستنده: ${escapeHtml(names[m.sender_id]||'کاربر')} · ${typeLabel[m.message_type]||'پیام'} · ${link?.read_at?'خوانده‌شده':'خوانده‌نشده'}</p><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(m.body||'')}</div>${link&&!link.read_at?`<div class="form-actions"><button type="button" class="secondary" data-message-read="${link.id}">علامت‌گذاری به‌عنوان خوانده‌شده</button></div>`:''}</article>`;}).join(''):'<div class="empty">پیام دریافتی ندارید.</div>';
+      const sent=sentResult.data||[];
+      const sentHtml=sent.length?sent.map(m=>`<article class="panel" style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${escapeHtml(m.subject||'بدون موضوع')}</b><small>${dateLabel(m.created_at)}</small></div><p class="hint">${typeLabel[m.message_type]||'پیام'} · ارسال‌شده</p><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(m.body||'')}</div></article>`).join(''):'<div class="empty">هنوز پیامی ارسال نکرده‌اید.</div>';
+      const canClass=['admin','teacher'].includes(profile.role), canSchool=profile.role==='admin';
+      const peopleOptions=ctx.people.map(p=>`<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="checkbox" name="messageRecipients" value="${p.user_id}"><span>${escapeHtml(p.full_name||p.username||'کاربر')} <small class="hint">(${escapeHtml(({admin:'مدیر',teacher:'دبیر',student:'دانش‌آموز',parent:'والد'}[p.role]||p.role||''))})</small></span></label>`).join('');
+      const classOptions=ctx.classes.map(c=>`<option value="${c.id}">${escapeHtml(c.class_name)}${c.grade_level?' · '+escapeHtml(c.grade_level):''}</option>`).join('');
+      setViewHtml(view,'پیام‌رسان',`<div class="panel"><h3>ارسال پیام</h3><form id="messageComposeForm"><div class="grid2"><div><label for="messageType">نوع پیام</label><select id="messageType"><option value="private">خصوصی</option><option value="group">گروهی</option>${canClass?'<option value="class">کلاسی</option>':''}${canSchool?'<option value="school">اطلاعیه مدرسه</option>':''}</select></div><div id="messageClassWrap" style="display:none"><label for="messageClass">کلاس</label><select id="messageClass"><option value="">انتخاب کلاس</option>${classOptions}</select></div><div><label for="messageSubject">موضوع</label><input id="messageSubject" maxlength="200" placeholder="موضوع پیام (اختیاری)"></div></div><div id="messageRecipientsWrap"><label>گیرندگان</label><div style="max-height:220px;overflow:auto;border:1px solid var(--border,#ddd);border-radius:10px;padding:8px">${peopleOptions||'<p class="hint">گیرنده مجازی برای این حساب در دسترس نیست.</p>'}</div></div><label for="messageBody">متن پیام</label><textarea id="messageBody" rows="4" maxlength="10000" required placeholder="متن پیام را بنویسید..."></textarea><div class="form-actions"><button type="submit" ${!peopleOptions&&!canClass?'disabled':''}>ارسال پیام</button></div><div id="messageComposeMsg" aria-live="polite"></div></form></div><h3>دریافتی‌ها</h3><div id="messageInbox">${inboxHtml}</div><h3 style="margin-top:20px">ارسالی‌ها</h3><div id="messageSent">${sentHtml}</div>`);
+      const type=$('messageType'), classWrap=$('messageClassWrap'), recipientsWrap=$('messageRecipientsWrap');
+      type.onchange=()=>{classWrap.style.display=type.value==='class'?'':'none';recipientsWrap.style.display=['class','school'].includes(type.value)?'none':'';};
+      view.querySelectorAll('[data-message-read]').forEach(btn=>btn.onclick=async()=>{btn.disabled=true;const {error}=await client.from('school_message_recipients').update({read_at:new Date().toISOString()}).eq('id',btn.dataset.messageRead).eq('recipient_id',currentUser.id);if(error){msg($('messageComposeMsg'),'ثبت وضعیت خواندن ناموفق بود: '+error.message);btn.disabled=false;return;}await renderMessages(view);});
+      $('messageComposeForm').onsubmit=async e=>{
+        e.preventDefault();const submit=e.submitter||e.target.querySelector('button[type="submit"]');submit.disabled=true;
+        try{
+          const messageType=type.value, body=$('messageBody').value.trim(), subject=$('messageSubject').value.trim();
+          if(!body) throw new Error('متن پیام را وارد کنید.');
+          let recipientIds=[];
+          if(messageType==='school'){
+            if(profile.role!=='admin') throw new Error('ارسال اطلاعیه مدرسه فقط برای مدیر مدرسه مجاز است.');
+            const result=await client.from('user_profiles').select('user_id').eq('school_id',ctx.schoolId).neq('user_id',currentUser.id);
+            if(result.error) throw result.error;recipientIds=(result.data||[]).map(x=>x.user_id);
+          }else if(messageType==='class'){
+            if(!canClass) throw new Error('ارسال پیام کلاسی مجاز نیست.');
+            const classId=$('messageClass').value;if(!classId) throw new Error('کلاس را انتخاب کنید.');
+            if(!ctx.classes.some(c=>c.id===classId)) throw new Error('این کلاس در دسترس حساب شما نیست.');
+            const [students,teachers]=await Promise.all([client.from('school_class_students').select('student_id').eq('class_id',classId),client.from('school_class_teachers').select('teacher_id').eq('class_id',classId)]);
+            if(students.error) throw students.error;if(teachers.error) throw teachers.error;
+            recipientIds=[...new Set([...(students.data||[]).map(x=>x.student_id),...(teachers.data||[]).map(x=>x.teacher_id)])].filter(x=>x!==currentUser.id);
+          }else{
+            recipientIds=[...new Set([...view.querySelectorAll('input[name="messageRecipients"]:checked')].map(x=>x.value))];
+            if(!recipientIds.length) throw new Error('حداقل یک گیرنده انتخاب کنید.');
+            if(messageType==='private'&&recipientIds.length!==1) throw new Error('برای پیام خصوصی فقط یک گیرنده انتخاب کنید.');
+            if(messageType==='group'&&recipientIds.length<2) throw new Error('برای پیام گروهی دست‌کم دو گیرنده انتخاب کنید.');
+          }
+          if(!recipientIds.length) throw new Error('برای این پیام گیرنده‌ای پیدا نشد.');
+          const created=await client.from('school_messages').insert({school_id:ctx.schoolId,sender_id:currentUser.id,class_id:messageType==='class'?$('messageClass').value:null,message_type:messageType,subject:subject||null,body}).select('id').single();
+          if(created.error) throw created.error;
+          const rows=recipientIds.map(recipient_id=>({message_id:created.data.id,recipient_id}));
+          const saved=await client.from('school_message_recipients').insert(rows);
+          if(saved.error){await client.from('school_messages').delete().eq('id',created.data.id).eq('sender_id',currentUser.id);throw saved.error;}
+          await renderMessages(view);
+        }catch(err){msg($('messageComposeMsg'),'ارسال ناموفق بود: '+(err.message||err));submit.disabled=false;}
+      };
+    }catch(e){showDbError(view,'پیام‌رسان',e);}
+  }
+
   function renderView(){
     const view=$('dashboardView');
     if(activeView==='profile'){renderProfile(view);return;}
@@ -562,6 +701,7 @@ body[data-theme-mode="dark"] .dashboard-tile,body[data-theme-mode="dark"] .repor
     if(activeView==='finance' && profile.role==='super_admin'){renderFinance(view);return;}
     if(activeView==='approvals' && ['admin','super_admin'].includes(profile.role)){renderApprovals(view);return;}
     if(activeView==='users' && ['admin','super_admin'].includes(profile.role)){renderUsers(view);return;}
+    if(activeView==='messages'){renderMessages(view);return;}
     if(activeView==='grades'){renderGrades(view);return;}
     if(activeView==='timetable'){renderTimetable(view);return;}
     if(activeView==='attendance'){renderAttendance(view);return;}
