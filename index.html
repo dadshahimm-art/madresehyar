@@ -468,10 +468,10 @@ html{scroll-behavior:smooth}body{background:linear-gradient(180deg,#f7f9fc 0%,#f
 
   const menus={
     super_admin:[['home','نمای کلی'],['schools','مدیریت مدارس'],['approvals','درخواست‌های ثبت‌نام'],['users','کاربران سامانه'],['finance','مدیریت مالی و اشتراک‌ها'],['settings','تغییر تم و ظاهر']],
-    admin:[['home','نمای کلی'],['approvals','درخواست‌های ثبت‌نام'],['users','مدیریت کاربران'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['reports','گزارش‌ها'],['meetings','برنامه جلسات'],['settings','تغییر تم و ظاهر']],
+    admin:[['home','نمای کلی'],['approvals','درخواست‌های ثبت‌نام'],['users','مدیریت کاربران'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['reports','گزارش‌ها'],['student_ranking','رتبه‌بندی دانش‌آموزان'],['teacher_ranking','رتبه‌بندی دبیران'],['subject_averages','میانگین دروس'],['meetings','برنامه جلسات'],['settings','تغییر تم و ظاهر']],
     teacher:[['home','نمای کلی'],['classes','کلاس‌های من'],['grades','ثبت نمره'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['lesson_plan','طرح درس'],['educational_content','محتوای آموزشی'],['question_bank','بانک سؤال'],['student_feedback','بازخورد دانش‌آموز'],['meetings','برنامه جلسات'],['messages','پیام‌رسان'],['settings','تغییر تم و ظاهر']],
-    student:[['home','نمای کلی'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['settings','تغییر تم و ظاهر']],
-    parent:[['home','نمای کلی'],['children','فرزندان من'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['messages','پیام‌رسان'],['settings','تغییر تم و ظاهر']]
+    student:[['home','نمای کلی'],['student_ranking','رتبه کلاسی من'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['homework','تکالیف و آزمون‌ها'],['messages','پیام‌رسان'],['settings','تغییر تم و ظاهر']],
+    parent:[['home','نمای کلی'],['children','فرزندان من'],['student_ranking','رتبه فرزندم'],['grades','نمرات و کارنامه'],['timetable','برنامه هفتگی'],['attendance','حضور و غیاب'],['messages','پیام‌رسان'],['settings','تغییر تم و ظاهر']]
   };
   function showAppWindow(title){
     $('appWindowTitle').textContent=title;
@@ -702,6 +702,62 @@ html{scroll-behavior:smooth}body{background:linear-gradient(180deg,#f7f9fc 0%,#f
     }catch(e){showDbError(view,'پیام‌رسان',e);}
   }
 
+
+  async function renderTeacherRanking(view){
+    setViewHtml(view,'رتبه‌بندی دبیران','<p class="hint">در حال دریافت اطلاعات...</p>');
+    try{
+      if(!profile.school_id) throw new Error('شناسه مدرسه مشخص نیست.');
+      const {data,error}=await client.from('v_school_teacher_live_ranking').select('school_id,teacher_id,teacher_name,score_month,total_score,teacher_rank,teacher_count,grade_entry_score,attendance_score,learning_activity_score,class_completion_score,feature_usage_score').eq('school_id',profile.school_id).order('score_month',{ascending:false}).order('teacher_rank');
+      if(error) throw error;
+      const rows=data||[];
+      if(!rows.length){setViewHtml(view,'رتبه‌بندی دبیران','<div class="empty">هنوز داده‌ای برای رتبه‌بندی ثبت نشده است.</div>');return;}
+      const month=String(rows[0].score_month),list=rows.filter(x=>String(x.score_month)===month);
+      const f=n=>Number(n||0).toLocaleString('fa-IR',{maximumFractionDigits:2});
+      setViewHtml(view,'رتبه‌بندی دبیران',`<p class="hint">ماه ارزیابی: ${escapeHtml(new Date(month+'T00:00:00').toLocaleDateString('fa-IR',{year:'numeric',month:'long'}))}</p><div class="table-wrap"><table><thead><tr><th>رتبه</th><th>دبیر</th><th>امتیاز کل</th><th>ثبت نمره</th><th>حضورغیاب</th><th>فعالیت</th><th>تکمیل کلاس</th><th>ابزارها</th></tr></thead><tbody>${list.map((r,i)=>`<tr><td>${f(r.teacher_rank||i+1)}</td><td>${escapeHtml(r.teacher_name||'—')}</td><td><b>${f(r.total_score)}</b></td><td>${f(r.grade_entry_score)}</td><td>${f(r.attendance_score)}</td><td>${f(r.learning_activity_score)}</td><td>${f(r.class_completion_score)}</td><td>${f(r.feature_usage_score)}</td></tr>`).join('')}</tbody></table></div>`);
+    }catch(e){showDbError(view,'رتبه‌بندی دبیران',e);}
+  }
+  async function renderStudentRanking(view){
+    setViewHtml(view,'رتبه‌بندی دانش‌آموزان','<p class="hint">در حال دریافت رتبه...</p>');
+    try{
+      const isAdmin=profile.role==='admin',isStudent=profile.role==='student';
+      let studentIds=[];
+      if(isStudent) studentIds=[currentUser.id];
+      if(profile.role==='parent'){
+        const {data,error}=await client.from('school_guardians').select('student_id').eq('parent_id',currentUser.id).eq('school_id',profile.school_id);
+        if(error) throw error; studentIds=[...new Set((data||[]).map(x=>x.student_id))];
+      }
+      let monthly=client.from('v_student_monthly_ranking').select('school_id,class_id,student_id,school_year,exam_year,exam_month,grade_count,average_score,full_name,class_name,class_rank,ranked_students').eq('school_id',profile.school_id);
+      let yearly=client.from('v_student_yearly_ranking').select('school_id,class_id,student_id,school_year,grade_count,average_score,full_name,class_name,school_rank,ranked_students').eq('school_id',profile.school_id);
+      if(!isAdmin){if(!studentIds.length){setViewHtml(view,'رتبه‌بندی دانش‌آموزان','<div class="empty">دانش‌آموزی به این حساب متصل نیست.</div>');return;} monthly=monthly.in('student_id',studentIds);yearly=yearly.in('student_id',studentIds);}
+      const [m,y]=await Promise.all([monthly.order('exam_year',{ascending:false}).order('exam_month',{ascending:false}),yearly.order('school_year',{ascending:false})]);
+      if(m.error) throw m.error;if(y.error) throw y.error;
+      const fmt=n=>Number(n||0).toLocaleString('fa-IR',{maximumFractionDigits:2});
+      const monthRows=m.data||[],yearRows=y.data||[];
+      const monthKey=monthRows.length?`${monthRows[0].exam_year}-${String(monthRows[0].exam_month).padStart(2,'0')}`:'';
+      const latestMonth=monthRows.filter(r=>`${r.exam_year}-${String(r.exam_month).padStart(2,'0')}`===monthKey);
+      const monthlyTable=latestMonth.length?`<h4>رتبه ماهانه کلاسی</h4><div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>کلاس</th><th>میانگین از ۲۰</th><th>رتبه کلاس</th><th>تعداد ارزیابی‌شده</th></tr></thead><tbody>${latestMonth.map(r=>`<tr><td>${escapeHtml(r.full_name||'—')}</td><td>${escapeHtml(r.class_name||'—')}</td><td>${fmt(r.average_score)}</td><td><b>${fmt(r.class_rank)}</b></td><td>${fmt(r.ranked_students)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">رتبه ماهانه‌ای ثبت نشده است.</p>';
+      const yearlyTable=yearRows.length?`<h4>رتبه سالانه کلاسی</h4><div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>کلاس</th><th>سال تحصیلی</th><th>میانگین از ۲۰</th><th>رتبه</th><th>تعداد</th></tr></thead><tbody>${yearRows.map(r=>`<tr><td>${escapeHtml(r.full_name||'—')}</td><td>${escapeHtml(r.class_name||'—')}</td><td>${escapeHtml(r.school_year||'—')}</td><td>${fmt(r.average_score)}</td><td><b>${fmt(r.school_rank)}</b></td><td>${fmt(r.ranked_students)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">رتبه سالانه‌ای ثبت نشده است.</p>';
+      setViewHtml(view,'رتبه‌بندی دانش‌آموزان',`${isAdmin?'<p class="hint">رتبه‌بندی ماهانه و سالانه دانش‌آموزان مدرسه</p>':'<p class="hint">رتبه و میانگین فقط برای دانش‌آموز یا فرزندان متصل به این حساب نمایش داده می‌شود.</p>'}${monthlyTable}${yearlyTable}`);
+    }catch(e){showDbError(view,'رتبه‌بندی دانش‌آموزان',e);}
+  }
+  async function renderSubjectAverages(view){
+    setViewHtml(view,'میانگین ماهانه و سالانه دروس','<p class="hint">در حال محاسبه از نمرات ثبت‌شده...</p>');
+    try{
+      const {data:rows,error}=await client.from('school_grades').select('subject,score,max_score,exam_date,school_id').eq('school_id',profile.school_id).order('exam_date',{ascending:false});
+      if(error) throw error;
+      const groups={};
+      (rows||[]).forEach(r=>{
+        const d=new Date(r.exam_date),key=`${r.subject||'بدون عنوان'}|${d.getFullYear()}-${d.getMonth()+1}`;
+        const g=groups[key]||(groups[key]={subject:r.subject||'بدون عنوان',month:d.toLocaleDateString('fa-IR',{year:'numeric',month:'long'}),sum:0,count:0});
+        const max=Number(r.max_score)||20;g.sum+=(Number(r.score)||0)*20/max;g.count++;
+      });
+      const list=Object.values(groups).map(g=>({...g,avg:g.sum/g.count}));
+      const bySubject={};list.forEach(g=>{const x=bySubject[g.subject]||(bySubject[g.subject]={sum:0,count:0});x.sum+=g.sum;x.count+=g.count;});
+      const f=n=>Number(n||0).toLocaleString('fa-IR',{maximumFractionDigits:2});
+      setViewHtml(view,'میانگین ماهانه و سالانه دروس',`<h4>میانگین ماهانه هر درس (از ۲۰)</h4><div class="table-wrap"><table><thead><tr><th>درس</th><th>ماه</th><th>تعداد نمرات</th><th>میانگین</th></tr></thead><tbody>${list.map(g=>`<tr><td>${escapeHtml(g.subject)}</td><td>${escapeHtml(g.month)}</td><td>${f(g.count)}</td><td>${f(g.avg)}</td></tr>`).join('')}</tbody></table></div><h4>میانگین کل سال هر درس (از ۲۰)</h4><div class="table-wrap"><table><thead><tr><th>درس</th><th>تعداد نمرات</th><th>میانگین سالانه</th></tr></thead><tbody>${Object.entries(bySubject).map(([name,g])=>`<tr><td>${escapeHtml(name)}</td><td>${f(g.count)}</td><td>${f(g.sum/g.count)}</td></tr>`).join('')}</tbody></table></div>`);
+    }catch(e){showDbError(view,'میانگین دروس',e);}
+  }
+
   function renderView(){
     const view=$('dashboardView');
     if(activeView==='profile'){renderProfile(view);return;}
@@ -710,6 +766,9 @@ html{scroll-behavior:smooth}body{background:linear-gradient(180deg,#f7f9fc 0%,#f
     if(activeView==='finance' && profile.role==='super_admin'){renderFinance(view);return;}
     if(activeView==='approvals' && ['admin','super_admin'].includes(profile.role)){renderApprovals(view);return;}
     if(activeView==='users' && ['admin','super_admin'].includes(profile.role)){renderUsers(view);return;}
+    if(activeView==='teacher_ranking' && profile.role==='admin'){renderTeacherRanking(view);return;}
+    if(activeView==='student_ranking' && ['admin','student','parent'].includes(profile.role)){renderStudentRanking(view);return;}
+    if(activeView==='subject_averages' && profile.role==='admin'){renderSubjectAverages(view);return;}
     if(activeView==='messages'){renderMessages(view);return;}
     if(activeView==='grades'){renderGrades(view);return;}
     if(activeView==='timetable'){renderTimetable(view);return;}
@@ -718,7 +777,7 @@ html{scroll-behavior:smooth}body{background:linear-gradient(180deg,#f7f9fc 0%,#f
     if(activeView==='meetings' && ['admin','teacher'].includes(profile.role)){renderMeetings(view);return;}
     if(['lesson_plan','educational_content','question_bank','student_feedback'].includes(activeView) && profile.role==='teacher'){renderTeacherEducationalTool(view,activeView);return;}
     if(activeView==='classes' && profile.role==='teacher'){renderTeacherClasses(view);return;}
-    const labels={home:'نمای کلی',schools:'مدیریت مدارس',finance:'مدیریت مالی و اشتراک‌ها',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',meetings:'برنامه جلسات',homework:'تکالیف و آزمون‌ها',lesson_plan:'طرح درس',educational_content:'محتوای آموزشی',question_bank:'بانک سؤال',student_feedback:'بازخورد دانش‌آموز',settings:'تغییر تم و ظاهر',messages:'پیام‌رسان',reports:'گزارش‌ها',settings:'تنظیمات',children:'فرزندان من'};
+    const labels={home:'نمای کلی',schools:'مدیریت مدارس',finance:'مدیریت مالی و اشتراک‌ها',classes:'کلاس‌های من',grades:'نمرات و کارنامه',timetable:'برنامه هفتگی',attendance:'حضور و غیاب',meetings:'برنامه جلسات',homework:'تکالیف و آزمون‌ها',lesson_plan:'طرح درس',educational_content:'محتوای آموزشی',question_bank:'بانک سؤال',student_feedback:'بازخورد دانش‌آموز',settings:'تغییر تم و ظاهر',messages:'پیام‌رسان',reports:'گزارش‌ها',student_ranking:'رتبه‌بندی دانش‌آموزان',teacher_ranking:'رتبه‌بندی دبیران',subject_averages:'میانگین دروس',settings:'تنظیمات',children:'فرزندان من'};
     const title=(menus[profile.role]||menus.student).find(x=>x[0]===activeView)?.[1]||labels[activeView]||'بخش سامانه';
     let cards=[];
     if(profile.role==='super_admin') cards=[['مدیریت مدارس','ایجاد و مشاهده مدارس ثبت‌شده در سامانه'],['امنیت و دسترسی','تشخیص سطح دسترسی مدیر کل از پایگاه داده']];
