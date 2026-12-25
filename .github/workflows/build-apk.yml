@@ -40,7 +40,6 @@ jobs:
 
           test -n "$ANDROID_DIR" || (echo "Android project not found" && exit 1)
           echo "ANDROID_DIR=$ANDROID_DIR" >> "$GITHUB_ENV"
-
             - name: Build signed release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
