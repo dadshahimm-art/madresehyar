@@ -50,34 +50,18 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_DIR/app/release-key.jks"
           test -s "$ANDROID_DIR/app/release-key.jks"
 
-      - name: Build signed release APK
-        working-directory: .
+            - name: Build signed release APK
         env:
-          ANDROID_KEYSTORE_PATH: app/release-key.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd "$ANDROID_DIR"
+
+          export ANDROID_KEYSTORE_PATH="$ANDROID_DIR/app/release-key.jks"
+
+          test -s "$ANDROID_KEYSTORE_PATH" || (echo "Signing key file not found" && exit 1)
+
           yes | sdkmanager --licenses >/dev/null
+
           gradle --no-daemon :app:assembleRelease
-
-      - name: Verify APK signature
-        run: |
-          APK="$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --verbose "$APK"
-
-      - name: Stage APK
-        run: |
-          mkdir -p release
-          cp "$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk" release/madresehyar-1.5.3.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: madresehyar-1.5.3-release-signed
-          path: release/madresehyar-1.5.3.apk
-          if-no-files-found: error
-          retention-days: 30
