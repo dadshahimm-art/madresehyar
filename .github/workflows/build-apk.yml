@@ -31,13 +31,24 @@ jobs:
 
       - name: Check project files
         run: |
-          test -f settings.gradle
-          test -f build.gradle
-          test -f app/build.gradle
-          test -f app/src/main/AndroidManifest.xml
-          test -f app/src/main/java/com/madresehyar/app/MainActivity.java
-          test -f app/src/main/assets/index.html
-          test -f app/src/main/res/drawable/ic_madresehyar.xml
+          files=(
+            "settings.gradle"
+            "build.gradle"
+            "app/build.gradle"
+            "app/src/main/AndroidManifest.xml"
+            "app/src/main/java/com/madresehyar/app/MainActivity.java"
+            "app/src/main/assets/index.html"
+            "app/src/main/res/drawable/ic_madresehyar.xml"
+          )
+
+          for file in "${files[@]}"; do
+            if [ -f "$file" ]; then
+              echo "FOUND: $file"
+            else
+              echo "MISSING: $file"
+              exit 1
+            fi
+          done
 
       - name: Prepare signing key
         env:
